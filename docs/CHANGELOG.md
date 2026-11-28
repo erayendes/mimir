@@ -9,6 +9,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+### [3.3-beta.5] - 2026-11-28
+
+**Model caps name their window.** Every model chip on a card says which window it counts, as in "Fable · 7d". Antigravity's Claude now sits under Gemini as two chips, "Claude · 5h" and "Claude · 7d", instead of a panel of its own.
+
+A spent card shows its countdown and reset time on one row, as a normal card does; the small widget stacks them under the title.
+
+Antigravity: Gemini 4 Argon now counts in Gemini's quota, as Google reports it, and no longer lingers on the card as a separate row.
+
 ### [3.3-beta.4] - 2026-11-27
 
 **A lost login opens in a terminal.** Click a card whose login has ended, in the popover or the widget, and Mimir opens a Terminal window that runs that account's login: Claude Code itself (a second account in its own folder), or `codex login`. When Claude Code still holds what it needs to renew an expired token, the card says "Open Claude Code." instead of asking you to log in again.
@@ -780,6 +788,14 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenecektir.
 
 Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) standardına,
 sürümlendirme ise [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kurallarına uygundur.
+
+### [3.3-beta.5] - 2026-11-28
+
+**Model kotaları penceresini söylüyor.** Karttaki her model çipi hangi pencereyi saydığını gösteriyor: "Fable · 7g" gibi. Antigravity'nin Claude'u artık ayrı bir panel yerine Gemini'nin altında iki çip olarak duruyor: "Claude · 5s" ve "Claude · 7g".
+
+Kotası biten kart, geri sayımı ve sıfırlanma zamanını normal karttaki gibi tek satırda gösteriyor; küçük widget'ta ikisi başlığın altında alt alta.
+
+Antigravity: Gemini 4 Argon artık Google'ın bildirdiği gibi Gemini kotasından sayılıyor ve kartta ayrı bir satır olarak kalmıyor.
 
 ### [3.3-beta.4] - 2026-11-27
 
