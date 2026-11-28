@@ -298,18 +298,18 @@ struct CLIStatusLineHookTests {
             == CLIStatusLineHookTests.expectedLine("Claude", nil, 20))
     }
 
-    @Test func agyKeepsArgonQuotaSeparateFromGemini() throws {
+    /// Argon shares Gemini's group since 2026-11.
+    @Test func agyArgonUsesGeminiQuota() throws {
         let quota = #"""
         "quota":{"3p-5h":{"remaining_fraction":0.05},"3p-weekly":{"remaining_fraction":0.06},
-        "gemini-5h":{"remaining_fraction":0.8},"gemini-weekly":{"remaining_fraction":0.9},
-        "gemini-argon-wtu-weekly":{"remaining_fraction":0.1}}
+        "gemini-5h":{"remaining_fraction":0.8},"gemini-weekly":{"remaining_fraction":0.9}}
         """#
         #expect(try runAGY(input: "{\"model\":{\"id\":\"gemini-3.8-flash\",\"display_name\":\"Gemini 3.8 Flash\"}," + quota + "}")
             == CLIStatusLineHookTests.expectedLine("Gemini 3.8 Flash", 80, 90))
         #expect(try runAGY(input: "{\"model\":{\"id\":\"opaque-id\",\"display_name\":\"Gemini 4 Argon\"}," + quota + "}")
-            == CLIStatusLineHookTests.expectedLine("Gemini 4 Argon", nil, 10))
+            == CLIStatusLineHookTests.expectedLine("Gemini 4 Argon", 80, 90))
         #expect(try runAGY(input: "{\"model\":{\"id\":\"gemini-4-argon\",\"display_name\":\"Gemini 4\"}," + quota + "}")
-            == CLIStatusLineHookTests.expectedLine("Gemini 4", nil, 10))
+            == CLIStatusLineHookTests.expectedLine("Gemini 4", 80, 90))
     }
 
     @Test func agyUsesShared3pQuotaForGPTAndClaude() throws {
@@ -384,9 +384,9 @@ struct CLIStatusLineHookTests {
             try FileManager.default.setAttributes([.modificationDate: captured], ofItemAtPath: path)
             let status = try #require(LiveUsageDataSource().readAntigravityHookUsage(path: path, now: now))
             #expect(status.isAvailable)
-            #expect(status.models.map(\.name) == ["Gemini", "Gemini", "Claude", "Claude", "Gemini 4 Argon"])
-            #expect(status.models.map(\.window) == [.session, .weekly, .session, .weekly, .weekly])
-            #expect(status.models.map(\.remainingPercent) == [82, 94, 100, 0, 25])
+            #expect(status.models.map(\.name) == ["Gemini", "Gemini", "Claude", "Claude"])
+            #expect(status.models.map(\.window) == [.session, .weekly, .session, .weekly])
+            #expect(status.models.map(\.remainingPercent) == [82, 94, 100, 0])
             #expect(status.models[0].resetAt == captured.addingTimeInterval(600))
             #expect(status.models[1].resetAt == ISO8601DateFormatter().date(from: "2099-01-01T00:00:00Z"))
             #expect(status.sessionResetAt == captured.addingTimeInterval(600))

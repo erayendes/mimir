@@ -792,7 +792,7 @@ struct ServiceCard: View {
         return withSession.isEmpty ? antigravityFamilies : withSession
     }
 
-    /// Weekly caps on a single model (Claude's Fable, Antigravity's Gemini 4 Argon). They only bite
+    /// Weekly caps on a single model (Claude's Fable). They only bite
     /// when you pick that model, so each rides a chip under the panels instead of claiming one.
     private var modelLimitRows: [(name: String, percent: Int, resetAt: Date?)] {
         if hasServiceQuotas {

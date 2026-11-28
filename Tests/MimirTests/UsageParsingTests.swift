@@ -146,7 +146,7 @@ final class UsageParsingTests: XCTestCase {
     }
 
     /// Antigravity's fallback: a family the answer carries no quota for gets no row — not a made-up
-    /// 0% — and Argon's own weekly never stands in for Gemini.
+    /// 0% — and Argon counts in Gemini's group (since 2026-11).
     func testAntigravityFallbackDropsFamiliesWithoutQuota() {
         let root: [String: Any] = ["models": [
             "gemini-3.8-flash": ["displayName": "Gemini 3.8 Flash"],
@@ -156,8 +156,8 @@ final class UsageParsingTests: XCTestCase {
                                   "quotaInfo": ["remainingFraction": 0.4, "resetTime": "2099-01-01T00:00:00Z"]],
         ]]
         let rows = ds.normalizeAntigravityModels(root)
-        XCTAssertEqual(rows.map(\.name), ["Claude"])
-        XCTAssertEqual(rows.first?.remainingPercent, 40)
+        XCTAssertEqual(rows.map(\.name), ["Gemini", "Claude"])
+        XCTAssertEqual(rows.map(\.remainingPercent), [0, 40])
     }
 
     func testCodexStatusWithoutWindowLengthLeavesItNil() {

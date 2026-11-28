@@ -101,8 +101,8 @@ extension LiveUsageDataSource {
     }
     /// Prompt-free statusLine input, fresh for 30 minutes like Claude's hook. The map/field names
     /// come from https://antigravity.google/docs/cli/statusline/; bucket-to-family mappings come
-    /// from the existing /usage fixtures (3p is the shared Claude/GPT group). A statusLine
-    /// capture identifies Argon as gemini-argon-wtu-weekly. Unknown IDs and absent fractions are omitted,
+    /// from the existing /usage fixtures (3p is the shared Claude/GPT group; Argon and Carbon are in
+    /// Gemini's since 2026-11). Unknown IDs and absent fractions are omitted,
     /// never turned into an exhausted window or guessed from the time left until reset.
     func readAntigravityHookUsage(maxAge: TimeInterval = 30 * 60,
                                  path: String = AntigravityStatusLineHook().usageURL.path,
@@ -121,7 +121,7 @@ extension LiveUsageDataSource {
             return value
         }
 
-        let families = [("Gemini", ["gemini"]), ("Claude", ["3p", "claude"]), ("Gemini 4 Argon", ["gemini-argon-wtu", "argon"])]
+        let families = [("Gemini", ["gemini"]), ("Claude", ["3p", "claude"])]
         let windows = [("5h", ["5h", "five-hour"]), ("weekly", ["weekly", "7d", "seven-day"])]
         var groups: [[String: Any]] = []
         for (family, prefixes) in families {
@@ -482,8 +482,8 @@ extension LiveUsageDataSource {
 
     private func antigravityFamilyLabel(_ displayName: String) -> String {
         let lower = displayName.lowercased()
-        // Only the shared group is "Gemini": a model with its own weekly ("Gemini 4 Argon") keeps its
-        // name, or its 0% weekly overwrites the shared one in the family merge.
+        // Only the shared group is "Gemini": a model with a weekly of its own keeps its name, or its
+        // 0% weekly overwrites the shared one in the family merge.
         if lower.replacingOccurrences(of: "models", with: "").trimmingCharacters(in: .whitespaces) == "gemini" {
             return "Gemini"
         }
@@ -537,8 +537,7 @@ extension LiveUsageDataSource {
             let reset = (quota["resetTime"] as? String).flatMap { parseISO8601($0) }.map { projectAntigravityReset($0) }
             let status = ModelStatus(name: "", remainingPercent: max(0, min(100, remainingPercent)), resetAt: reset)
 
-            // Argon has a weekly of its own; letting it into the family would show its 0% as Gemini's.
-            if rawName.contains("gemini") && !rawName.contains("argon") {
+            if rawName.contains("gemini") {
                 gemini.append(status)
             } else if rawName.contains("claude") || rawName.contains("gpt-oss") || rawName.contains("model_openai_gpt_oss") {
                 claude.append(status)

@@ -25,7 +25,7 @@ struct AntigravityStatusLineHook {
     /// quota is a bucket-ID -> object map; remaining_fraction is already REMAINING, not used.
     /// The local agy binary also exposes map[string]types.StatusLineQuotaBucket and these JSON
     /// field tags. Bucket IDs are server supplied: gemini-weekly is documented; gemini-5h and
-    /// 3p-{5h,weekly} and gemini-argon-wtu-weekly also occur in real payloads. 3p is shared by
+    /// 3p-{5h,weekly} also occur in real payloads. 3p is shared by
     /// Claude and GPT models. When model-to-bucket matching is ambiguous, take the minimum per
     /// named window. Never infer window length from reset_in_seconds (time left, not duration).
     static func scriptBody(chained: String?, displayMode: StatusLineDisplayMode = .keepCurrent) -> String {
@@ -34,8 +34,7 @@ struct AntigravityStatusLineHook {
               \#(StatusLineRendering.jq)
               def family:
                 ascii_downcase
-                | if test("argon") then "argon"
-                  elif test("gemini") then "gemini"
+                | if test("gemini") then "gemini"
                   elif test("3p|claude|opus|sonnet|haiku|gpt|oss") then "3p"
                   else null end;
               def window($pattern; $label; $family):
