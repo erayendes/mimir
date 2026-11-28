@@ -643,7 +643,7 @@ struct ServiceCard: View {
 
     /// A model's own weekly as a full-width row: what's left, the model, when it resets — green / amber /
     /// red by its pace, the same as a panel's capsule, but without the line.
-    private func modelLimitPill(_ row: (name: String, percent: Int, resetAt: Date?)) -> some View {
+    private func modelLimitPill(_ row: (name: String, percent: Int, resetAt: Date?, pace: QuotaPace?)) -> some View {
         HStack(spacing: 6) {
             Text("\(row.percent)%")
                 .monospacedDigit()
@@ -654,7 +654,7 @@ struct ServiceCard: View {
             Text(relDuration(row.resetAt, now) ?? "—").monospacedDigit()
         }
         .font(.system(size: 10.5, weight: .medium))
-        .foregroundStyle(paceColor(pace(row.name, row.percent, row.resetAt, 7 * 86_400), row.percent))
+        .foregroundStyle(paceColor(row.pace, row.percent))
         .padding(.horizontal, Self.chipInset).padding(.vertical, 4)
         .frame(maxWidth: .infinity)
         .background(Capsule().fill(Color.primary.opacity(0.06)))
@@ -787,22 +787,32 @@ struct ServiceCard: View {
 
     /// The families that get a panel: those with a five-hour window. A weekly-only family is one
     /// model's own cap and goes to a chip — unless no family has a session, when all stay panels.
+    /// Claude is Antigravity's side group: beside Gemini it rides chips like Fable, not a panel.
     private var antigravityPanelFamilies: [(name: String, session: (percent: Int, resetAt: Date?)?, weekly: (percent: Int, resetAt: Date?)?)] {
         let withSession = antigravityFamilies.filter { $0.session != nil }
-        return withSession.isEmpty ? antigravityFamilies : withSession
+        let panels = withSession.isEmpty ? antigravityFamilies : withSession
+        let main = panels.filter { $0.name != "Claude" }
+        return main.isEmpty ? panels : main
     }
 
     /// Weekly caps on a single model (Claude's Fable). They only bite
     /// when you pick that model, so each rides a chip under the panels instead of claiming one.
-    private var modelLimitRows: [(name: String, percent: Int, resetAt: Date?)] {
+    private var modelLimitRows: [(name: String, percent: Int, resetAt: Date?, pace: QuotaPace?)] {
         if hasServiceQuotas {
             return service.models.filter { $0.valueText == nil && $0.groupLabel == nil }
-                .map { ($0.name, $0.remainingPercent, $0.resetAt) }
+                .map { ($0.name, $0.remainingPercent, $0.resetAt, pace($0.name, $0.remainingPercent, $0.resetAt, 7 * 86_400)) }
         }
         let panelNames = Set(antigravityPanelFamilies.map(\.name))
-        return antigravityFamilies.compactMap { family in
-            guard !panelNames.contains(family.name), let weekly = family.weekly else { return nil }
-            return (family.name, weekly.percent, weekly.resetAt)
+        return antigravityFamilies.filter { !panelNames.contains($0.name) }.flatMap { family in
+            // A family with both windows names each; a weekly-only one is just its name, like Fable.
+            // Only the weekly has a pace (keyed by the family, as on a panel).
+            let both = family.session != nil && family.weekly != nil
+            let rows: [(name: String, percent: Int, resetAt: Date?, pace: QuotaPace?)?] = [
+                family.session.map { ("\(family.name) · 5\(TimeFormatter.hourUnit)", $0.percent, $0.resetAt, nil) },
+                family.weekly.map { (both ? "\(family.name) · 7\(TimeFormatter.dayUnit)" : family.name,
+                                     $0.percent, $0.resetAt, pace(family.name, $0.percent, $0.resetAt, 7 * 86_400)) },
+            ]
+            return rows.compactMap { $0 }
         }
     }
 
