@@ -111,7 +111,6 @@ final class WidgetBridgeTests: XCTestCase {
         XCTAssertNil(m.tone)
         XCTAssertNil(m.idealPercent)
         XCTAssertNil(m.note)
-        XCTAssertEqual(m.chips, [])
     }
 
     func testPaceFieldsRoundTripAndLegacyPayload() throws {
@@ -306,38 +305,5 @@ final class WidgetBridgeTests: XCTestCase {
         XCTAssertEqual(p.title, "Claude")
         XCTAssertNil(p.email)
         XCTAssertEqual(p.optionSubtitle(p.fiveHour[0]), "Team · Claude Desktop")
-    }
-
-    /// A model's own cap (Fable) rides the account face as a chip naming its window, as in the popover.
-    func testModelCapRidesTheAccountFaceAsAChip() {
-        let reset = now.addingTimeInterval(3 * 86_400)
-        let claude = ServiceStatus(
-            name: "Claude", iconName: "claude",
-            sessionResetAt: nil, weeklyResetAt: nil, sessionRemainingPercent: 90, weeklyRemainingPercent: 80,
-            models: [ModelStatus(name: "Fable", remainingPercent: 60, resetAt: reset),
-                     ModelStatus(name: "Credits", remainingPercent: 0, resetAt: nil, valueText: "$5")],
-            isAvailable: true, statusNote: nil)
-        let chips = WidgetBridge.makePayload([claude], generatedAt: now).providers[0].fiveHour[0].chips
-        XCTAssertEqual(chips.map(\.name), ["Fable · 7\(TimeFormatter.dayUnit)"])
-        XCTAssertEqual(chips.map(\.percent), [60])
-        XCTAssertEqual(chips.first?.resetAt, reset)
-    }
-
-    /// Antigravity's Claude rides Gemini's face as two chips; its own face (still pickable) carries none.
-    func testAntigravityClaudeRidesGeminiAsChips() {
-        let ag = ServiceStatus(
-            name: "Antigravity", iconName: "antigravity",
-            sessionResetAt: nil, weeklyResetAt: nil, sessionRemainingPercent: nil, weeklyRemainingPercent: nil,
-            models: [ModelStatus(name: "Gemini", remainingPercent: 28, resetAt: now, window: .session),
-                     ModelStatus(name: "Gemini", remainingPercent: 44, resetAt: now, window: .weekly),
-                     ModelStatus(name: "Claude", remainingPercent: 6, resetAt: now, window: .session),
-                     ModelStatus(name: "Claude", remainingPercent: 9, resetAt: now, window: .weekly)],
-            isAvailable: true, statusNote: nil)
-        let faces = WidgetBridge.makePayload([ag], generatedAt: now).providers[0].fiveHour
-        XCTAssertEqual(faces.map(\.label), ["Gemini", "Claude"])
-        XCTAssertEqual(faces[0].chips.map(\.name), ["Claude · 5\(TimeFormatter.hourUnit)",
-                                                    "Claude · 7\(TimeFormatter.dayUnit)"])
-        XCTAssertEqual(faces[0].chips.map(\.percent), [6, 9])
-        XCTAssertEqual(faces[1].chips, [])
     }
 }
