@@ -800,17 +800,15 @@ struct ServiceCard: View {
     private var modelLimitRows: [(name: String, percent: Int, resetAt: Date?, pace: QuotaPace?)] {
         if hasServiceQuotas {
             return service.models.filter { $0.valueText == nil && $0.groupLabel == nil }
-                .map { ($0.name, $0.remainingPercent, $0.resetAt, pace($0.name, $0.remainingPercent, $0.resetAt, 7 * 86_400)) }
+                .map { ("\($0.name) · 7\(TimeFormatter.dayUnit)", $0.remainingPercent, $0.resetAt,
+                        pace($0.name, $0.remainingPercent, $0.resetAt, 7 * 86_400)) }
         }
         let panelNames = Set(antigravityPanelFamilies.map(\.name))
         return antigravityFamilies.filter { !panelNames.contains($0.name) }.flatMap { family in
-            // A family with both windows names each; a weekly-only one is just its name, like Fable.
-            // Only the weekly has a pace (keyed by the family, as on a panel).
-            let both = family.session != nil && family.weekly != nil
+            // Every chip names its window. Only the weekly has a pace (keyed by the family, as on a panel).
             let rows: [(name: String, percent: Int, resetAt: Date?, pace: QuotaPace?)?] = [
                 family.session.map { ("\(family.name) · 5\(TimeFormatter.hourUnit)", $0.percent, $0.resetAt, nil) },
-                family.weekly.map { (both ? "\(family.name) · 7\(TimeFormatter.dayUnit)" : family.name,
-                                     $0.percent, $0.resetAt, pace(family.name, $0.percent, $0.resetAt, 7 * 86_400)) },
+                family.weekly.map { ("\(family.name) · 7\(TimeFormatter.dayUnit)", $0.percent, $0.resetAt, pace(family.name, $0.percent, $0.resetAt, 7 * 86_400)) },
             ]
             return rows.compactMap { $0 }
         }
