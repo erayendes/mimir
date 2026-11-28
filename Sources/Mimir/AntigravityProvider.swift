@@ -57,6 +57,8 @@ extension LiveUsageDataSource {
 
     /// Keep a live source's rows authoritative, filling only absent family/window pairs.
     /// Read raw snapshot resets: loadSnapshot rolls expired rows forward as estimates.
+    /// The snapshot only fills families a live source still reports: a family Google dropped
+    /// (Argon, 2026-11) would otherwise be re-saved from itself until its reset passes.
     func completeAntigravityWindows(_ live: ServiceStatus, hook: ServiceStatus? = nil,
                                     snapshotRows: [ModelStatus]? = nil, now: Date = Date()) -> ServiceStatus {
         var models = live.models
@@ -66,8 +68,9 @@ extension LiveUsageDataSource {
                   !models.contains(where: { $0.name == row.name && $0.window == window }) else { continue }
             models.append(row)
         }
+        let families = Set(models.map(\.name))
         for row in saved {
-            guard let window = row.window,
+            guard let window = row.window, families.contains(row.name),
                   !models.contains(where: { $0.name == row.name && $0.window == window }),
                   row.resetAt.map({ $0 > now }) ?? false else { continue }
             models.append(row)

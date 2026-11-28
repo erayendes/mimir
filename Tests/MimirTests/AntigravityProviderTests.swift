@@ -114,6 +114,18 @@ final class AntigravityProviderTests: XCTestCase {
         XCTAssertEqual(result.models.map(\.remainingPercent), [80, 40])
     }
 
+    /// A family no live source reports any more (Argon after it joined Gemini) is not kept alive
+    /// from the snapshot, even before its saved reset.
+    func testSnapshotDoesNotRestoreADroppedFamily() {
+        let now = Date()
+        let current = service([ModelStatus(name: "Gemini", remainingPercent: 80,
+                                           resetAt: now.addingTimeInterval(600), window: .session)])
+        let saved = [ModelStatus(name: "Gemini 4 Argon", remainingPercent: 99,
+                                 resetAt: now.addingTimeInterval(86_400), window: .weekly)]
+        let result = ds.completeAntigravityWindows(current, snapshotRows: saved, now: now)
+        XCTAssertEqual(result.models.map(\.name), ["Gemini"])
+    }
+
     private func service(_ models: [ModelStatus]) -> ServiceStatus {
         ServiceStatus(name: "Antigravity", iconName: "antigravity", sessionResetAt: nil,
                       weeklyResetAt: nil, models: models, isAvailable: true, statusNote: nil)
