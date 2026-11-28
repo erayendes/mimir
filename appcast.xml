@@ -8,7 +8,30 @@
     <description>Mimir update feed</description>
     <language>en</language>
 
-                                                                                                                    <item>
+                                                                                                                        <item>
+      <title>Mimir 3.3-beta.5</title>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:version>300299005</sparkle:version>
+      <sparkle:shortVersionString>3.3-beta.5</sparkle:shortVersionString>
+      <pubDate>Sat, 28 Nov 2026 13:11:20 +0000</pubDate>
+      <description><![CDATA[
+<p><b>Model caps name their window.</b> Every model chip on a card says which window it counts, as in "Fable · 7d". Antigravity's Claude now sits under Gemini as two chips, "Claude · 5h" and "Claude · 7d", instead of a panel of its own.</p>
+<p>A spent card shows its countdown and reset time on one row, as a normal card does; the small widget stacks them under the title.</p>
+<p>Antigravity: Gemini 4 Argon now counts in Gemini's quota, as Google reports it, and no longer lingers on the card as a separate row.</p>
+<hr>
+<p><b>Model kotaları penceresini söylüyor.</b> Karttaki her model çipi hangi pencereyi saydığını gösteriyor: "Fable · 7g" gibi. Antigravity'nin Claude'u artık ayrı bir panel yerine Gemini'nin altında iki çip olarak duruyor: "Claude · 5s" ve "Claude · 7g".</p>
+<p>Kotası biten kart, geri sayımı ve sıfırlanma zamanını normal karttaki gibi tek satırda gösteriyor; küçük widget'ta ikisi başlığın altında alt alta.</p>
+<p>Antigravity: Gemini 4 Argon artık Google'ın bildirdiği gibi Gemini kotasından sayılıyor ve kartta ayrı bir satır olarak kalmıyor.</p>
+      ]]></description>
+      <enclosure
+        url="https://github.com/erayendes/mimir/releases/download/v3.3-beta.5/Mimir.zip"
+        sparkle:edSignature="68KCtwne//ZjEYbw8V32zZVxhbafEujoADIOl8lU30acwemzzuX44uil4ZB/YG7Uz8J+5dPMUIRqMe1PbG1CCw=="
+        length="7303724"
+        type="application/octet-stream"
+        sparkle:minimumSystemVersion="14.0"/>
+    </item>
+
+<item>
       <title>Mimir 3.3-beta.4</title>
       <sparkle:channel>beta</sparkle:channel>
       <sparkle:version>300299004</sparkle:version>
