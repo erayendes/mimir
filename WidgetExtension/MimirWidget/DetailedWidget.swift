@@ -256,10 +256,10 @@ private struct PlainFace: View {
             MetricHeader(metric: metric)
             Spacer(minLength: 0)
             if let note = metric.loginNote {
-                // On the spent face's first row, in its size: the two hidden rows hold that place.
+                // On the spent face's title line, in its size: the hidden title and reset row hold that place.
                 ZStack(alignment: .topLeading) {
                     VStack(alignment: .leading, spacing: 4) {
-                        IconText(symbol: "clock", text: "0", size: 11); IconText(symbol: "clock", text: "0", size: 11)
+                        Text("0").font(.system(size: 11, weight: .semibold)); IconText(symbol: "clock", text: "0", size: 11)
                     }.hidden()
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
                         Image(systemName: "person.crop.circle.badge.exclamationmark")
@@ -278,11 +278,14 @@ private struct PlainFace: View {
                     // Which window is out: the countdown alone doesn't say whether it's the five hours or the week.
                     Text(SpentFace.title(long: long, days: m.isWeekly ? quotaWindowDays(m.windowSeconds) : nil))
                         .font(.system(size: 11, weight: .semibold))
-                    IconText(symbol: "gauge.with.needle",
-                             text: SpentFace.countdown(at.timeIntervalSince(now),
-                                                       dayUnit: String(localized: "duration.unit.day")),
-                             size: 11)
-                    IconText(symbol: "clock", text: SpentFace.moment(at), size: 11)
+                    // Side by side, as the capsule's reset row lays them out.
+                    HStack(spacing: 10) {
+                        IconText(symbol: "gauge.with.needle",
+                                 text: SpentFace.countdown(at.timeIntervalSince(now),
+                                                           dayUnit: String(localized: "duration.unit.day")),
+                                 size: 11)
+                        IconText(symbol: "clock", text: SpentFace.moment(at), size: 11)
+                    }
                 }
                 .foregroundStyle(statusColor(0))
             }

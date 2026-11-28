@@ -957,9 +957,9 @@ struct ProviderPanel: View {
         VStack(alignment: .leading, spacing: 5) {
             titleRow
             Spacer(minLength: 0)
-            // On the spent face's first row, in its size: the two hidden rows hold that place.
+            // On the spent face's title line, in its size: the hidden title and reset row hold that place.
             ZStack(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: 5) { labelled("clock", "0"); labelled("clock", "0") }.hidden()
+                VStack(alignment: .leading, spacing: 5) { Text("0").fontWeight(.semibold); labelled("clock", "0") }.hidden()
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Image(systemName: "person.crop.circle.badge.exclamationmark").font(.system(size: 9, weight: .regular))
                     // A word joiner keeps "/login" whole: a line may otherwise break right after its slash.
@@ -984,8 +984,12 @@ struct ProviderPanel: View {
             // Which window is out: the countdown alone doesn't say whether it's the five hours or the week.
             Text(SpentFace.title(long: long, days: long ? quotaWindowDays(panel.weeklyWindow) : nil))
                 .fontWeight(.semibold)
-            labelled("timer", SpentFace.countdown(at.timeIntervalSince(now), dayUnit: TimeFormatter.dayUnit))
-            labelled("clock", SpentFace.moment(at))
+            // Side by side, as the capsule's reset row lays them out.
+            HStack(spacing: 10) {
+                labelled("timer", SpentFace.countdown(at.timeIntervalSince(now), dayUnit: TimeFormatter.dayUnit))
+                labelled("clock", SpentFace.moment(at))
+                Spacer(minLength: 0)
+            }
         }
         .font(.system(size: 10.5, weight: .medium).monospacedDigit())
         .foregroundStyle(quotaStatusColor(0))
