@@ -249,6 +249,7 @@ private struct SmallView: View {
 /// A lost login or a spent window: no gauge, no bar. The login's words in place of the numbers,
 /// or how long until the spent window refills and the day and hour it does.
 private struct PlainFace: View {
+    @Environment(\.widgetFamily) private var family
     let metric: FlatMetric
     let now: Date
     var body: some View {
@@ -278,8 +279,11 @@ private struct PlainFace: View {
                     // Which window is out: the countdown alone doesn't say whether it's the five hours or the week.
                     Text(SpentFace.title(long: long, days: m.isWeekly ? quotaWindowDays(m.windowSeconds) : nil))
                         .font(.system(size: 11, weight: .semibold))
-                    // Side by side, as the capsule's reset row lays them out.
-                    HStack(spacing: 10) {
+                    // Side by side on Medium, as the capsule's reset row lays them out; stacked on Small,
+                    // where the face has the room and a long day name would crowd the row.
+                    let row = family == .systemMedium ? AnyLayout(HStackLayout(spacing: 10))
+                        : AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                    row {
                         IconText(symbol: "gauge.with.needle",
                                  text: SpentFace.countdown(at.timeIntervalSince(now),
                                                            dayUnit: String(localized: "duration.unit.day")),
