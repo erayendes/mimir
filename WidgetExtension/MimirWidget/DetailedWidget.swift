@@ -66,6 +66,9 @@ private extension WindowMetric {
             m.weeklyPercent = 100; m.weeklyResetAt = nil
             m.tone = nil; m.idealPercent = nil; m.note = nil
         }
+        for i in m.chips.indices where m.chips[i].resetAt.map({ $0 <= now }) ?? false {
+            m.chips[i].percent = 100; m.chips[i].resetAt = nil; m.chips[i].tone = nil
+        }
         return m
     }
 }
@@ -486,9 +489,18 @@ private struct MediumView: View {
                     }
                     .padding(16).padding(.top, 34)
                 } else if let weekly {
-                    WeeklyBar(percent: weekly.percent, resetAt: weekly.resetAt, now: now,
-                              tone: m.tone, note: m.note,
-                              height: 22, passive: metric.isStale)
+                    VStack(spacing: 8) {
+                        if !m.chips.isEmpty {
+                            HStack(spacing: 6) {
+                                ForEach(Array(m.chips.enumerated()), id: \.offset) { _, chip in
+                                    ChipView(chip: chip, now: now, passive: metric.isStale)
+                                }
+                            }
+                        }
+                        WeeklyBar(percent: weekly.percent, resetAt: weekly.resetAt, now: now,
+                                  tone: m.tone, note: m.note,
+                                  height: 22, passive: metric.isStale)
+                    }
                         .padding(.horizontal, 16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                         .padding(.bottom, 12)
@@ -503,6 +515,30 @@ private struct MediumView: View {
             }
         }
         .widgetURL(metric.unavailable || metric.isStale ? widgetOpenURL(metric.providerName) : nil)
+    }
+}
+
+/// A model's own cap under the face, as the popover shows it: what's left, the model and its
+/// window, the countdown — coloured by its pace.
+private struct ChipView: View {
+    let chip: ModelChip
+    let now: Date
+    var passive = false
+    var body: some View {
+        HStack(spacing: 5) {
+            Text("\(clampPct(chip.percent))%").monospacedDigit()
+                .padding(.horizontal, 4).padding(.vertical, 1)
+                .background(Capsule().fill(Color.primary.opacity(0.10)))
+            Text(chip.name).lineLimit(1)
+            Spacer(minLength: 4)
+            Text(Reset.remaining(chip.resetAt, now: now, fallbackWindow: weeklyWindow) ?? "—")
+                .monospacedDigit().fixedSize()
+        }
+        .font(.system(size: 10, weight: .medium))
+        .foregroundStyle(passive ? Tok.passive : statusColor(chip.percent, tone: chip.tone))
+        .padding(.horizontal, 6).padding(.vertical, 3)
+        .frame(maxWidth: .infinity)
+        .background(Capsule().fill(Color.primary.opacity(0.07)))
     }
 }
 

@@ -260,6 +260,71 @@ struct SessionWindow: Equatable {
     var weeklyWindowSeconds: TimeInterval? = nil
 }
 
+/// A quota family's two windows (Antigravity's Gemini / Claude, Codex's Luna Reserve).
+typealias QuotaFamily = (name: String, session: (percent: Int, resetAt: Date?)?, weekly: (percent: Int, resetAt: Date?)?)
+
+/// A model's own cap that rides a chip under the panels. `paceKey` names the long window's pace
+/// history; nil for a session, which has no pace.
+struct ModelChipRow: Equatable {
+    let name: String
+    let percent: Int
+    let resetAt: Date?
+    let paceKey: String?
+}
+
+extension ServiceStatus {
+    /// True when the provider reports account-level windows (Claude/Codex) rather than per-family
+    /// ones (Antigravity).
+    var hasServiceQuotas: Bool {
+        sessionRemainingPercent != nil || weeklyRemainingPercent != nil
+    }
+
+    static func families(in models: [ModelStatus]) -> [QuotaFamily] {
+        var order: [String] = []
+        var bag: [String: (session: (percent: Int, resetAt: Date?)?, weekly: (percent: Int, resetAt: Date?)?)] = [:]
+        for model in models where model.valueText == nil {
+            if bag[model.name] == nil { order.append(model.name); bag[model.name] = (nil, nil) }
+            if model.window == .weekly {
+                bag[model.name]?.weekly = (model.remainingPercent, model.resetAt)
+            } else {
+                bag[model.name]?.session = (model.remainingPercent, model.resetAt)
+            }
+        }
+        return order.map { (name: $0, session: bag[$0]?.session ?? nil, weekly: bag[$0]?.weekly ?? nil) }
+    }
+
+    /// The families that get a panel: those with a five-hour window. A weekly-only family is one
+    /// model's own cap and goes to a chip — unless no family has a session, when all stay panels.
+    /// Claude is Antigravity's side group: beside Gemini it rides chips like Fable, not a panel.
+    var panelFamilies: [QuotaFamily] {
+        let all = Self.families(in: models)
+        let withSession = all.filter { $0.session != nil }
+        let panels = withSession.isEmpty ? all : withSession
+        let main = panels.filter { $0.name != "Claude" }
+        return main.isEmpty ? panels : main
+    }
+
+    /// Weekly caps on a single model (Claude's Fable) and Antigravity's side families. They only bite
+    /// when you pick that model, so each rides a chip under the panels instead of claiming one.
+    /// Every chip names its window.
+    var modelChips: [ModelChipRow] {
+        let week = "7\(TimeFormatter.dayUnit)"
+        if hasServiceQuotas {
+            return models.filter { $0.valueText == nil && $0.groupLabel == nil }
+                .map { ModelChipRow(name: "\($0.name) · \(week)", percent: $0.remainingPercent,
+                                    resetAt: $0.resetAt, paceKey: $0.name) }
+        }
+        let panelNames = Set(panelFamilies.map(\.name))
+        return Self.families(in: models).filter { !panelNames.contains($0.name) }.flatMap { family in
+            [family.session.map { ModelChipRow(name: "\(family.name) · 5\(TimeFormatter.hourUnit)",
+                                               percent: $0.percent, resetAt: $0.resetAt, paceKey: nil) },
+             family.weekly.map { ModelChipRow(name: "\(family.name) · \(week)", percent: $0.percent,
+                                              resetAt: $0.resetAt, paceKey: family.name) }]
+                .compactMap { $0 }
+        }
+    }
+}
+
 extension ServiceStatus {
     var sessionWindows: [SessionWindow] {
         // A plan's extra quota (Codex's Luna Reserve) has a session row too, but it's not the

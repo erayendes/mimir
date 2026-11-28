@@ -160,6 +160,21 @@ public enum SpentFace {
 
 public enum QuotaTone: String, Codable { case green, amber, red }
 
+/// A model's own cap shown as a chip under the face ("Fable · 7g", Antigravity's "Claude · 5s").
+public struct ModelChip: Codable, Equatable {
+    public var name: String
+    public var percent: Int
+    public var resetAt: Date?
+    public var tone: QuotaTone?
+
+    public init(name: String, percent: Int, resetAt: Date?, tone: QuotaTone? = nil) {
+        self.name = name
+        self.percent = percent
+        self.resetAt = resetAt
+        self.tone = tone
+    }
+}
+
 public struct WindowMetric: Codable, Equatable {
     public var label: String         // row label: "Claude" / "Gemini" / "Sonnet" …
     public var percent: Int          // remaining %, drives bar width + status colour
@@ -180,11 +195,13 @@ public struct WindowMetric: Codable, Equatable {
     public var tone: QuotaTone?
     public var idealPercent: Double?
     public var note: String?
+    /// The service's model caps, on the metric whose face they sit under. Empty in older payloads.
+    public var chips: [ModelChip]
 
     public init(label: String, percent: Int, resetAt: Date?,
                 weeklyPercent: Int? = nil, weeklyResetAt: Date? = nil, isWeekly: Bool = false,
                 windowSeconds: TimeInterval? = nil, tone: QuotaTone? = nil,
-                idealPercent: Double? = nil, note: String? = nil) {
+                idealPercent: Double? = nil, note: String? = nil, chips: [ModelChip] = []) {
         self.label = label
         self.percent = percent
         self.resetAt = resetAt
@@ -195,11 +212,12 @@ public struct WindowMetric: Codable, Equatable {
         self.tone = tone
         self.idealPercent = idealPercent
         self.note = note
+        self.chips = chips
     }
 
     private enum CodingKeys: String, CodingKey {
         case label, percent, resetAt, weeklyPercent, weeklyResetAt, isWeekly, windowSeconds
-        case tone, idealPercent, note
+        case tone, idealPercent, note, chips
     }
 
     // Custom decode so a payload written by an older app version (no `isWeekly`/`windowSeconds` key)
@@ -216,6 +234,7 @@ public struct WindowMetric: Codable, Equatable {
         tone = try c.decodeIfPresent(QuotaTone.self, forKey: .tone)
         idealPercent = try c.decodeIfPresent(Double.self, forKey: .idealPercent)
         note = try c.decodeIfPresent(String.self, forKey: .note)
+        chips = try c.decodeIfPresent([ModelChip].self, forKey: .chips) ?? []
     }
 }
 

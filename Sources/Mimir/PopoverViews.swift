@@ -711,7 +711,7 @@ struct ServiceCard: View {
 
     private var quotaPanels: [PanelData] {
         guard hasServiceQuotas else {
-            return antigravityPanelFamilies.map { family in
+            return service.panelFamilies.map { family in
                 PanelData(title: family.name, iconName: service.iconName,
                           session: family.session.map { ($0.percent, $0.resetAt) },
                           weekly: family.weekly.map { ($0.percent, $0.resetAt) },
@@ -733,7 +733,7 @@ struct ServiceCard: View {
                                      service.weeklyWindowSeconds ?? 7 * 86_400))]
             // A quota beside the plan's own (Codex's Luna Reserve) is a quota in its own right, so it
             // gets its own panel under its own name — the same treatment as an Antigravity family.
-            + families(in: service.models.filter { $0.groupLabel == LiveUsageDataSource.codexExtraLimitGroup })
+            + ServiceStatus.families(in: service.models.filter { $0.groupLabel == LiveUsageDataSource.codexExtraLimitGroup })
                 .map { family in
                     PanelData(title: family.name, iconName: service.iconName,
                               session: family.session.map { ($0.percent, $0.resetAt) },
@@ -781,59 +781,15 @@ struct ServiceCard: View {
 
     /// Antigravity grouped by family, preserving first-seen order, each family carrying
     /// its own session (5h) and weekly (7g) so they render together.
-    private var antigravityFamilies: [(name: String, session: (percent: Int, resetAt: Date?)?, weekly: (percent: Int, resetAt: Date?)?)] {
-        families(in: service.models)
-    }
-
-    /// The families that get a panel: those with a five-hour window. A weekly-only family is one
-    /// model's own cap and goes to a chip — unless no family has a session, when all stay panels.
-    /// Claude is Antigravity's side group: beside Gemini it rides chips like Fable, not a panel.
-    private var antigravityPanelFamilies: [(name: String, session: (percent: Int, resetAt: Date?)?, weekly: (percent: Int, resetAt: Date?)?)] {
-        let withSession = antigravityFamilies.filter { $0.session != nil }
-        let panels = withSession.isEmpty ? antigravityFamilies : withSession
-        let main = panels.filter { $0.name != "Claude" }
-        return main.isEmpty ? panels : main
-    }
-
-    /// Weekly caps on a single model (Claude's Fable). They only bite
-    /// when you pick that model, so each rides a chip under the panels instead of claiming one.
+    /// Weekly caps on a single model and Antigravity's side families, each on a chip; the weekly
+    /// ones take their pace, as on a panel.
     private var modelLimitRows: [(name: String, percent: Int, resetAt: Date?, pace: QuotaPace?)] {
-        if hasServiceQuotas {
-            return service.models.filter { $0.valueText == nil && $0.groupLabel == nil }
-                .map { ("\($0.name) · 7\(TimeFormatter.dayUnit)", $0.remainingPercent, $0.resetAt,
-                        pace($0.name, $0.remainingPercent, $0.resetAt, 7 * 86_400)) }
-        }
-        let panelNames = Set(antigravityPanelFamilies.map(\.name))
-        return antigravityFamilies.filter { !panelNames.contains($0.name) }.flatMap { family in
-            // Every chip names its window. Only the weekly has a pace (keyed by the family, as on a panel).
-            let rows: [(name: String, percent: Int, resetAt: Date?, pace: QuotaPace?)?] = [
-                family.session.map { ("\(family.name) · 5\(TimeFormatter.hourUnit)", $0.percent, $0.resetAt, nil) },
-                family.weekly.map { ("\(family.name) · 7\(TimeFormatter.dayUnit)", $0.percent, $0.resetAt, pace(family.name, $0.percent, $0.resetAt, 7 * 86_400)) },
-            ]
-            return rows.compactMap { $0 }
+        service.modelChips.map { chip in
+            (chip.name, chip.percent, chip.resetAt, chip.paceKey.flatMap { pace($0, chip.percent, chip.resetAt, 7 * 86_400) })
         }
     }
 
-    /// Rows grouped by name into session/weekly pairs, in the order they first appear.
-    private func families(in models: [ModelStatus]) -> [(name: String, session: (percent: Int, resetAt: Date?)?, weekly: (percent: Int, resetAt: Date?)?)] {
-        var order: [String] = []
-        var bag: [String: (session: (percent: Int, resetAt: Date?)?, weekly: (percent: Int, resetAt: Date?)?)] = [:]
-        for model in models where model.valueText == nil {
-            if bag[model.name] == nil { order.append(model.name); bag[model.name] = (nil, nil) }
-            if model.window == .weekly {
-                bag[model.name]?.weekly = (model.remainingPercent, model.resetAt)
-            } else {
-                bag[model.name]?.session = (model.remainingPercent, model.resetAt)
-            }
-        }
-        return order.map { (name: $0, session: bag[$0]?.session ?? nil, weekly: bag[$0]?.weekly ?? nil) }
-    }
-
-    /// True when the provider reports account-level windows (Claude/Codex) rather than per-family
-    /// ones (Antigravity).
-    private var hasServiceQuotas: Bool {
-        service.sessionRemainingPercent != nil || service.weeklyRemainingPercent != nil
-    }
+    private var hasServiceQuotas: Bool { service.hasServiceQuotas }
 
     /// "7d" / "30d", from the window's REAL length. nil when the provider didn't report one.
     private var longWindowLabel: String? {

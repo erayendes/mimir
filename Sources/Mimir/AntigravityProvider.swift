@@ -470,7 +470,7 @@ extension LiveUsageDataSource {
     /// independent competitor implementations (reading real `RetrieveUserQuotaSummary` responses)
     /// agree the flat `window` field this used to rely on is either absent or unreliable, with the
     /// window instead baked into an id like "gemini-5h"/"gemini-weekly"/"3p-5h"/"3p-weekly". Getting
-    /// this wrong isn't cosmetic: `antigravityFamilies` (PopoverViews.swift) keys its 5h/weekly
+    /// this wrong isn't cosmetic: `ServiceStatus.families(in:)` (MimirModels.swift) keys its 5h/weekly
     /// readings by `ModelWindow`, so every bucket misread as `.session` makes the weekly one silently
     /// overwrite the 5h one (or vice versa) with no error — the weekly row just never appears. `window`
     /// is kept as a last-resort fallback for any account that still reports it.
