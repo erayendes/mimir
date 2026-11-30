@@ -132,6 +132,7 @@
 "pace.empty.hours" = "Then ~%lldh without quota until it renews";
 "pace.empty.days" = "Then ~%lldd without quota until it renews";
 "pace.leftAtReset" = "At this pace ~%lld%% of your quota goes unused";
+"pace.unused" = "Not enough use for a forecast yet";
 "pace.early.minutes" = "Forecast starts in %lldm";
 "pace.early.hours" = "Forecast starts in %lldh";
 "pace.early.days" = "Forecast starts in %lldd";

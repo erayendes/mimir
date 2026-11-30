@@ -93,11 +93,16 @@ final class QuotaPaceTests: XCTestCase {
         XCTAssertEqual(halfway(45).leftAtReset, 10)
     }
 
-    func testNothingSpentKeepsItAll() {
+    func testNothingSpentGivesNoForecast() {
         let pace = halfway(0)
         XCTAssertEqual(pace.tone, .green)
-        XCTAssertEqual(pace.leftAtReset, 100)
+        XCTAssertTrue(pace.unused)
+        XCTAssertNil(pace.leftAtReset)
         XCTAssertNil(pace.lastsFor)
+        XCTAssertEqual(pace.info, String(localized: "pace.unused"))
+        // The first percent spent brings the forecast back.
+        XCTAssertFalse(halfway(1).unused)
+        XCTAssertNotNil(halfway(1).leftAtReset)
     }
 
     func testTheLastDaysPaceWinsWhenFaster() {

@@ -132,6 +132,7 @@
 "pace.empty.hours" = "Yenilenene kadar ~%lld saat kotasız kalırsınız";
 "pace.empty.days" = "Yenilenene kadar ~%lld gün kotasız kalırsınız";
 "pace.leftAtReset" = "Bu tempoyla ~%%%lld kotanızı kullanmayacaksınız";
+"pace.unused" = "Tahmin için henüz yeterli kullanım yok";
 "pace.early.minutes" = "Tahmin %lld dakika sonra başlar";
 "pace.early.hours" = "Tahmin %lld saat sonra başlar";
 "pace.early.days" = "Tahmin %lld gün sonra başlar";

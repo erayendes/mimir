@@ -24,6 +24,8 @@ struct QuotaPace: Equatable {
     let leftAtReset: Int?
     /// Early in the window: how long until a pace is given.
     var estimateIn: TimeInterval? = nil
+    /// Nothing spent yet: zero use isn't a pace, so there is no forecast to give.
+    var unused = false
 
     /// `history` is this window's earlier readings (see `QuotaHistory`); only about the last day counts.
     static func compute(remaining: Int, resetAt: Date, window: TimeInterval, now: Date,
@@ -37,6 +39,10 @@ struct QuotaPace: Equatable {
         guard elapsed >= Self.earlyStretch(window) else {
             return QuotaPace(tone: .early, idealPercent: nil, lastsFor: nil, emptyFor: nil,
                              leftAtReset: nil, estimateIn: Self.earlyStretch(window) - elapsed)
+        }
+        guard remaining < 100 else {
+            return QuotaPace(tone: .green, idealPercent: ideal, lastsFor: nil, emptyFor: nil,
+                             leftAtReset: nil, unused: true)
         }
         let average = (100 - remaining) / elapsed
         // The last day's pace, from the reading nearest a day back, once that spans at least three hours.
@@ -92,6 +98,7 @@ struct QuotaPace: Equatable {
             }
             return String(format: key, count)
         }
+        if unused { return String(localized: "pace.unused") }
         if let lastsFor, let emptyFor {
             return Self.spanText(lastsFor, "pace.lasts") + "\n" + Self.spanText(emptyFor, "pace.empty")
         }
