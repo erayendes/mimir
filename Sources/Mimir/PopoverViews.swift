@@ -20,6 +20,7 @@ struct PopoverView: View {
     /// settings are never clipped under a short quota face nor padded out under a tall one.
     @State private var quotaHeight: CGFloat = 0
     @State private var settingsHeight: CGFloat = 0
+    @State private var headerHeight: CGFloat = 0
     /// The panel stops at the screen's height; when cards run past it, the bottom edge fades so the
     /// rest reads as "scroll for more" rather than as the end of the list.
     @State private var moreBelow = false
@@ -54,31 +55,40 @@ struct PopoverView: View {
     private func flip() { showingSettings.toggle(); reportHeight() }
 
     private func reportHeight() {
-        onContentHeightChange(showingSettings ? settingsHeight : quotaHeight)
+        onContentHeightChange(showingSettings ? settingsHeight : headerHeight + quotaHeight)
     }
 
     @ViewBuilder
     private func quotaFace(now: Date) -> some View {
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        BrandingHeader(onGear: { flip() }, refreshing: store.isRefreshing)
-                        notificationBanner
-                        contentView(now: now)
-                        MilowdaMark(checkForUpdates: settings.checkForUpdates)
-                    }
-                    .padding(.vertical, 4)
-                    .measuringHeight { quotaHeight = $0; reportHeight() }
+        // The header stays put and the cards scroll up under it, so the gear is always one click away.
+        VStack(spacing: 0) {
+            BrandingHeader(onGear: { flip() }, refreshing: store.isRefreshing)
+                .padding(.top, 4)
+                .measuringHeight { headerHeight = $0; reportHeight() }
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
+                    notificationBanner
+                    contentView(now: now)
+                    MilowdaMark(checkForUpdates: settings.checkForUpdates)
                 }
-                .modifier(MoreBelowTracker(moreBelow: $moreBelow))
-                .mask {
-                    VStack(spacing: 0) {
-                        Color.black
-                        LinearGradient(colors: [.black, .black.opacity(moreBelow ? 0 : 1)],
-                                       startPoint: .top, endPoint: .bottom)
-                            .frame(height: 36)
-                    }
-                    .animation(.easeOut(duration: 0.2), value: moreBelow)
+                .padding(.bottom, 4)
+                .measuringHeight { quotaHeight = $0; reportHeight() }
+            }
+            .modifier(MoreBelowTracker(moreBelow: $moreBelow))
+            .mask {
+                VStack(spacing: 0) {
+                    // Soft top edge where cards pass under the header; at rest it covers only
+                    // the first card's top padding.
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 10)
+                    Color.black
+                    LinearGradient(colors: [.black, .black.opacity(moreBelow ? 0 : 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: 36)
                 }
+                .animation(.easeOut(duration: 0.2), value: moreBelow)
+            }
+        }
     }
 
     /// Local builds only: `open --env MIMIR_DEMO_ONLY=Codex /Applications/Mimir.app` shows just
