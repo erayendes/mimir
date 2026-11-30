@@ -791,7 +791,7 @@ struct ServiceCard: View {
 
     /// Antigravity grouped by family, preserving first-seen order, each family carrying
     /// its own session (5h) and weekly (7g) so they render together.
-    /// Weekly caps on a single model and Antigravity's side families, each on a chip; the weekly
+    /// Weekly caps on a single model and weekly-only Antigravity families, each on a chip; the weekly
     /// ones take their pace, as on a panel.
     private var modelLimitRows: [(name: String, percent: Int, resetAt: Date?, pace: QuotaPace?)] {
         service.modelChips.map { chip in

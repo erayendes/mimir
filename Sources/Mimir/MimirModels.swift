@@ -295,16 +295,13 @@ extension ServiceStatus {
 
     /// The families that get a panel: those with a five-hour window. A weekly-only family is one
     /// model's own cap and goes to a chip — unless no family has a session, when all stay panels.
-    /// Claude is Antigravity's side group: beside Gemini it rides chips like Fable, not a panel.
     var panelFamilies: [QuotaFamily] {
         let all = Self.families(in: models)
         let withSession = all.filter { $0.session != nil }
-        let panels = withSession.isEmpty ? all : withSession
-        let main = panels.filter { $0.name != "Claude" }
-        return main.isEmpty ? panels : main
+        return withSession.isEmpty ? all : withSession
     }
 
-    /// Weekly caps on a single model (Claude's Fable) and Antigravity's side families. They only bite
+    /// Weekly caps on a single model (Claude's Fable) and weekly-only Antigravity families. They only bite
     /// when you pick that model, so each rides a chip under the panels instead of claiming one.
     /// Every chip names its window.
     var modelChips: [ModelChipRow] {
