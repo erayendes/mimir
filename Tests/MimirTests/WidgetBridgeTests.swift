@@ -162,10 +162,12 @@ final class WidgetBridgeTests: XCTestCase {
         XCTAssertEqual(paired.percent, 90) // 5h remains a static-threshold face
         XCTAssertEqual(paired.tone, .red)  // its paired long bar carries the pace
 
-        let early = metric(30, elapsed: 12 * 3600)
+        // Nothing spent yet: no pace. Any use is enough for one, even inside the first day.
+        let early = metric(100, elapsed: 12 * 3600)
         XCTAssertNil(early.tone)
         XCTAssertNil(early.idealPercent)
         XCTAssertNil(early.note)
+        XCTAssertEqual(metric(30, elapsed: 12 * 3600).tone, .red)
 
         let stale = metric(30, stale: true)
         XCTAssertNil(stale.tone)

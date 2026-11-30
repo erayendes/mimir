@@ -33,31 +33,38 @@ final class QuotaPaceTests: XCTestCase {
         XCTAssertEqual(halfway(52, window: month).tone, .amber)   // 27.7h
         XCTAssertEqual(halfway(60, window: month).tone, .red)     // 5d
         // The early stretch is 5% of the window: a day and a half of thirty.
-        let early = QuotaPace.compute(remaining: 50, resetAt: now.addingTimeInterval(month - 86_400),
+        let early = QuotaPace.compute(remaining: 100, resetAt: now.addingTimeInterval(month - 86_400),
                                       window: month, now: now)!
         XCTAssertEqual(early.tone, .early)
         XCTAssertNil(early.note)
     }
 
-    func testEarlyInTheWindowNoEstimate() {
-        let pace = QuotaPace.compute(remaining: 40, resetAt: now.addingTimeInterval(week - 7 * 3600),
-                                     window: week, now: now)!
-        XCTAssertEqual(pace.tone, .early)
-        XCTAssertNil(pace.lastsFor)
+    /// Inside the first day what's spent counts as the whole day's use, so the forecast starts with
+    /// the first percent and a quiet morning doesn't read as a week's burn.
+    func testEarlyInTheWindowCountsAsADay() {
+        func pace(remaining: Int, elapsed hours: Double = 7) -> QuotaPace {
+            QuotaPace.compute(remaining: remaining, resetAt: now.addingTimeInterval(week - hours * 3600),
+                              window: week, now: now)!
+        }
+        let untouched = pace(remaining: 100)
+        XCTAssertEqual(untouched.tone, .early)
+        XCTAssertTrue(untouched.unused)
         // No ideal line yet: it would only sit on the capsule's end.
-        XCTAssertNil(pace.idealPercent)
-        // But the bubble says when the forecast starts: 17h after 7h of a week.
-        XCTAssertEqual(pace.estimateIn!, 17 * 3600, accuracy: 1)
-        XCTAssertNotNil(pace.info)
+        XCTAssertNil(untouched.idealPercent)
+        XCTAssertEqual(untouched.info, String(localized: "pace.unused"))
+        // 3% in 7h is 3% a day: about 20% more by the reset, 77% left over.
+        let quiet = pace(remaining: 97)
+        XCTAssertFalse(quiet.unused)
+        XCTAssertEqual(quiet.tone, .green)
+        XCTAssertEqual(quiet.leftAtReset, 77)
+        // 30% in 4h is 30% a day: the rest lasts 2.3 days of 6.8.
+        let busy = pace(remaining: 70, elapsed: 4)
+        XCTAssertEqual(busy.tone, .red)
+        XCTAssertEqual(busy.lastsFor!, 70.0 / 30 * 86_400, accuracy: 1)
     }
 
-    func testForecastStartsInMinutesHoursOrDays() {
-        XCTAssertTrue(QuotaPace.startsIn(40 * 60) == (40, .minute))
-        XCTAssertTrue(QuotaPace.startsIn(10) == (1, .minute))
-        XCTAssertTrue(QuotaPace.startsIn(14.3 * 3600) == (14, .hour))
-        XCTAssertTrue(QuotaPace.startsIn(2.2 * 86_400) == (2, .day))
-        // Past the early stretch there's a forecast instead, and one line of it.
-        XCTAssertNil(halfway(30).estimateIn)
+    func testForecastLines() {
+        // Past the early stretch there's a forecast, and one line of it when it lasts.
         XCTAssertFalse(halfway(30).info!.contains("\n"))
         // Running out: how long it lasts, then how long it sits empty — 60 used halfway lasts 2.3 days of 3.5.
         let lines = halfway(60).info!.split(separator: "\n")
@@ -67,19 +74,18 @@ final class QuotaPaceTests: XCTestCase {
 
     /// The early stretch is the longer of a day and 5% of the window.
     func testEarlyStretchIsADayOrFivePercent() {
-        func tone(elapsed hours: Double, window: TimeInterval) -> QuotaPace.Tone {
+        // How long the rest lasts when half is spent `hours` in: spread over the stretch until it's past.
+        func lasts(elapsed hours: Double, window: TimeInterval) -> TimeInterval {
             QuotaPace.compute(remaining: 50, resetAt: now.addingTimeInterval(window - hours * 3600),
-                              window: window, now: now)!.tone
+                              window: window, now: now)!.lastsFor!
         }
         let month: TimeInterval = 30 * 86_400
         XCTAssertEqual(QuotaPace.earlyStretch(week), 86_400)
         XCTAssertEqual(QuotaPace.earlyStretch(month), 36 * 3600)
-        XCTAssertEqual(tone(elapsed: 23, window: week), .early)
-        XCTAssertNotEqual(tone(elapsed: 25, window: week), .early)
-        XCTAssertEqual(tone(elapsed: 35, window: month), .early)
-        XCTAssertNotEqual(tone(elapsed: 37, window: month), .early)
-        XCTAssertNotNil(QuotaPace.compute(remaining: 50, resetAt: now.addingTimeInterval(week - 25 * 3600),
-                                          window: week, now: now)!.idealPercent)
+        XCTAssertEqual(lasts(elapsed: 12, window: week), 24 * 3600, accuracy: 1)
+        XCTAssertEqual(lasts(elapsed: 25, window: week), 25 * 3600, accuracy: 1)
+        XCTAssertEqual(lasts(elapsed: 12, window: month), 36 * 3600, accuracy: 1)
+        XCTAssertEqual(lasts(elapsed: 40, window: month), 40 * 3600, accuracy: 1)
     }
 
     func testLeftOverAtReset() {
