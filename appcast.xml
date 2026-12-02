@@ -8,7 +8,30 @@
     <description>Mimir update feed</description>
     <language>en</language>
 
-                                                                                                                        <item>
+                                                                                                                            <item>
+      <title>Mimir 3.3-beta.6</title>
+      <sparkle:channel>beta</sparkle:channel>
+      <sparkle:version>300299006</sparkle:version>
+      <sparkle:shortVersionString>3.3-beta.6</sparkle:shortVersionString>
+      <pubDate>Wed, 02 Dec 2026 05:03:36 +0000</pubDate>
+      <description><![CDATA[
+<p><b>The forecast starts with your first percent.</b> A weekly window's forecast no longer waits a day: inside the first day, what you have spent counts as that whole day's use, so a busy morning doesn't read as a week's burn. Until anything is spent, the bubble says there isn't enough use for a forecast yet, instead of saying that all of your quota would go unused.</p>
+<p>The popover's header stays in place, and the cards scroll under it. Antigravity's Claude gets its own panel again, like Gemini.</p>
+<p>Sentry 9.32.0 and Sparkle 2.10.1.</p>
+<hr>
+<p><b>Tahmin ilk yüzdeyle başlıyor.</b> Haftalık pencerenin tahmini artık bir gün beklemiyor: ilk gün içinde harcadığınız, o günün tamamının kullanımı sayılıyor; böylece yoğun bir sabah haftalık tüketim gibi okunmuyor. Hiç harcama yokken balon, kotanın tamamının kullanılmayacağını söylemek yerine tahmin için henüz yeterli kullanım olmadığını söylüyor.</p>
+<p>Popover'ın başlığı yerinde kalıyor, kartlar altından kayıyor. Antigravity'nin Claude'u yeniden Gemini gibi kendi panelinde.</p>
+<p>Sentry 9.32.0 ve Sparkle 2.10.1.</p>
+      ]]></description>
+      <enclosure
+        url="https://github.com/erayendes/mimir/releases/download/v3.3-beta.6/Mimir.zip"
+        sparkle:edSignature="zcujIsDD56FF+8ZpIwSKCGO7dUD1ORmvcH0RNk0Lkhdji/dmH0gc3OR4ZXUC0op+pp/PsmvCwpu+Bo8TC8cfCA=="
+        length="7219894"
+        type="application/octet-stream"
+        sparkle:minimumSystemVersion="14.0"/>
+    </item>
+
+<item>
       <title>Mimir 3.3-beta.5</title>
       <sparkle:channel>beta</sparkle:channel>
       <sparkle:version>300299005</sparkle:version>
