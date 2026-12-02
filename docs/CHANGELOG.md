@@ -9,6 +9,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+### [3.3-beta.6] - 2026-12-02
+
+**The forecast starts with your first percent.** A weekly window's forecast no longer waits a day: inside the first day, what you have spent counts as that whole day's use, so a busy morning doesn't read as a week's burn. Until anything is spent, the bubble says there isn't enough use for a forecast yet, instead of saying that all of your quota would go unused.
+
+The popover's header stays in place, and the cards scroll under it. Antigravity's Claude gets its own panel again, like Gemini.
+
+Sentry 9.32.0 and Sparkle 2.10.1.
+
 ### [3.3-beta.5] - 2026-11-28
 
 **Model caps name their window.** Every model chip on a card says which window it counts, as in "Fable · 7d". Antigravity's Claude now sits under Gemini as two chips, "Claude · 5h" and "Claude · 7d", instead of a panel of its own.
@@ -788,6 +796,14 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenecektir.
 
 Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) standardına,
 sürümlendirme ise [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kurallarına uygundur.
+
+### [3.3-beta.6] - 2026-12-02
+
+**Tahmin ilk yüzdeyle başlıyor.** Haftalık pencerenin tahmini artık bir gün beklemiyor: ilk gün içinde harcadığınız, o günün tamamının kullanımı sayılıyor; böylece yoğun bir sabah haftalık tüketim gibi okunmuyor. Hiç harcama yokken balon, kotanın tamamının kullanılmayacağını söylemek yerine tahmin için henüz yeterli kullanım olmadığını söylüyor.
+
+Popover'ın başlığı yerinde kalıyor, kartlar altından kayıyor. Antigravity'nin Claude'u yeniden Gemini gibi kendi panelinde.
+
+Sentry 9.32.0 ve Sparkle 2.10.1.
 
 ### [3.3-beta.5] - 2026-11-28
 
