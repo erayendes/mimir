@@ -9,6 +9,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+### [3.3] - 2026-12-03
+
+**Cards say what's wrong.** When a login has ended, the card says what to run in place of its numbers, and a click opens a Terminal window that runs that account's login. When Claude Code can still renew an expired token itself, the card says "Open Claude Code." instead. A spent card says which quota ran out (the five-hour, weekly or 30-day one) and shows in red how long until it refills and when. The widget shows the same.
+
+**A forecast from your first percent.** A weekly window's forecast starts as soon as something is spent: within the first day, what you have used counts as that whole day's use, so a busy morning doesn't read as a week's burn. Before any use, the bubble says there isn't enough use for a forecast yet. Once you stop after a burst, the bar calms back toward the week's average over a few hours.
+
+**Model caps name their window**, as in "Fable · 7d". The popover's header stays in place, and the cards scroll under it.
+
+Antigravity: Gemini 4 Argon counts in Gemini's quota, Claude models stay on the card while the IDE is closed, and an unused model no longer shows a reset in 1970.
+
 ### [3.3-beta.6] - 2026-12-02
 
 **The forecast starts with your first percent.** A weekly window's forecast no longer waits a day: inside the first day, what you have spent counts as that whole day's use, so a busy morning doesn't read as a week's burn. Until anything is spent, the bubble says there isn't enough use for a forecast yet, instead of saying that all of your quota would go unused.
@@ -796,6 +806,16 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenecektir.
 
 Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) standardına,
 sürümlendirme ise [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kurallarına uygundur.
+
+### [3.3] - 2026-12-03
+
+**Kartlar sorunu söylüyor.** Giriş süresi dolunca kart, sayıların yerine çalıştırmanız gereken komutu gösteriyor; karta tıklayınca o hesabın girişini çalıştıran bir Terminal penceresi açılıyor. Claude Code süresi dolan token'ı kendisi yenileyebiliyorsa kart "Claude Code'u açın." diyor. Kotası biten kart hangi kotanın bittiğini (5 saatlik, haftalık ya da 30 günlük) söylüyor, dolmasına kalan süreyi ve dolacağı zamanı kırmızıyla gösteriyor. Widget da aynısını gösteriyor.
+
+**Tahmin ilk yüzdeyle başlıyor.** Haftalık pencerenin tahmini bir şey harcanır harcanmaz başlıyor: ilk gün içinde harcadığınız, o günün tamamının kullanımı sayılıyor; böylece yoğun bir sabah haftalık tüketim gibi okunmuyor. Hiç harcama yokken balon, tahmin için henüz yeterli kullanım olmadığını söylüyor. Yoğun kullanımdan sonra bıraktığınızda çubuk birkaç saat içinde haftanın ortalamasına doğru duruluyor.
+
+**Model kotaları penceresini söylüyor**: "Fable · 7g" gibi. Popover'ın başlığı yerinde kalıyor, kartlar altından kayıyor.
+
+Antigravity: Gemini 4 Argon Gemini kotasından sayılıyor, IDE kapalıyken Claude modelleri kartta kalıyor ve hiç kullanılmamış bir model artık 1970'te sıfırlanıyor gibi görünmüyor.
 
 ### [3.3-beta.6] - 2026-12-02
 
