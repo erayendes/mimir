@@ -57,6 +57,8 @@ extension LiveUsageDataSource {
 
     /// Keep a live source's rows authoritative, filling only absent family/window pairs.
     /// Read raw snapshot resets: loadSnapshot rolls expired rows forward as estimates.
+    /// The snapshot only fills families a live source still reports: a family Google dropped
+    /// (Argon, 2026-11) would otherwise be re-saved from itself until its reset passes.
     func completeAntigravityWindows(_ live: ServiceStatus, hook: ServiceStatus? = nil,
                                     snapshotRows: [ModelStatus]? = nil, now: Date = Date()) -> ServiceStatus {
         var models = live.models
@@ -66,8 +68,9 @@ extension LiveUsageDataSource {
                   !models.contains(where: { $0.name == row.name && $0.window == window }) else { continue }
             models.append(row)
         }
+        let families = Set(models.map(\.name))
         for row in saved {
-            guard let window = row.window,
+            guard let window = row.window, families.contains(row.name),
                   !models.contains(where: { $0.name == row.name && $0.window == window }),
                   row.resetAt.map({ $0 > now }) ?? false else { continue }
             models.append(row)
@@ -101,8 +104,8 @@ extension LiveUsageDataSource {
     }
     /// Prompt-free statusLine input, fresh for 30 minutes like Claude's hook. The map/field names
     /// come from https://antigravity.google/docs/cli/statusline/; bucket-to-family mappings come
-    /// from the existing /usage fixtures (3p is the shared Claude/GPT group). A statusLine
-    /// capture identifies Argon as gemini-argon-wtu-weekly. Unknown IDs and absent fractions are omitted,
+    /// from the existing /usage fixtures (3p is the shared Claude/GPT group; Argon and Carbon are in
+    /// Gemini's since 2026-11). Unknown IDs and absent fractions are omitted,
     /// never turned into an exhausted window or guessed from the time left until reset.
     func readAntigravityHookUsage(maxAge: TimeInterval = 30 * 60,
                                  path: String = AntigravityStatusLineHook().usageURL.path,
@@ -121,7 +124,7 @@ extension LiveUsageDataSource {
             return value
         }
 
-        let families = [("Gemini", ["gemini"]), ("Claude", ["3p", "claude"]), ("Gemini 4 Argon", ["gemini-argon-wtu", "argon"])]
+        let families = [("Gemini", ["gemini"]), ("Claude", ["3p", "claude"])]
         let windows = [("5h", ["5h", "five-hour"]), ("weekly", ["weekly", "7d", "seven-day"])]
         var groups: [[String: Any]] = []
         for (family, prefixes) in families {
@@ -133,9 +136,13 @@ extension LiveUsageDataSource {
                         guard let bucket = quota["\(prefix)-\(suffix)"] as? [String: Any],
                               bucket["disabled"] as? Bool != true,
                               let fraction = number(bucket["remaining_fraction"]) else { continue }
-                        let absolute = (bucket["reset_time"] as? String).flatMap { parseISO8601($0) }
+                        let stamp = (bucket["reset_time"] as? String).flatMap { parseISO8601($0) }
+                        // An unused window reports protobuf's unset Timestamp (1970) and 0 seconds: no
+                        // reset, not a lapsed one that would drop the family.
+                        let unset = stamp.map { $0.timeIntervalSince1970 <= 0 } ?? false
+                        let absolute = unset ? nil : stamp
                         // Relative resets belong to the capture time, not each later poll.
-                        let relative = number(bucket["reset_in_seconds"]).flatMap {
+                        let relative = unset ? nil : number(bucket["reset_in_seconds"]).flatMap {
                             $0 >= 0 ? captured.addingTimeInterval($0) : nil
                         }
                         let reset = absolute ?? relative
@@ -446,6 +453,8 @@ extension LiveUsageDataSource {
                     ?? doubleValue(bucket["remaining_fraction"])
                 let reset = ((bucket["resetTime"] as? String) ?? (bucket["reset_time"] as? String))
                     .flatMap { parseISO8601($0) }
+                    // An unused window reports protobuf's unset Timestamp (1970-01-01): no reset, not a lapsed one.
+                    .flatMap { $0.timeIntervalSince1970 > 0 ? $0 : nil }
                 let id = (bucket["bucketId"] as? String) ?? (bucket["id"] as? String) ?? ""
                 // Google omits the fraction at zero; require a window before treating it as exhausted.
                 guard fraction != nil || reset != nil || !id.isEmpty else { continue }
@@ -461,7 +470,7 @@ extension LiveUsageDataSource {
     /// independent competitor implementations (reading real `RetrieveUserQuotaSummary` responses)
     /// agree the flat `window` field this used to rely on is either absent or unreliable, with the
     /// window instead baked into an id like "gemini-5h"/"gemini-weekly"/"3p-5h"/"3p-weekly". Getting
-    /// this wrong isn't cosmetic: `antigravityFamilies` (PopoverViews.swift) keys its 5h/weekly
+    /// this wrong isn't cosmetic: `ServiceStatus.families(in:)` (MimirModels.swift) keys its 5h/weekly
     /// readings by `ModelWindow`, so every bucket misread as `.session` makes the weekly one silently
     /// overwrite the 5h one (or vice versa) with no error — the weekly row just never appears. `window`
     /// is kept as a last-resort fallback for any account that still reports it.
@@ -476,8 +485,8 @@ extension LiveUsageDataSource {
 
     private func antigravityFamilyLabel(_ displayName: String) -> String {
         let lower = displayName.lowercased()
-        // Only the shared group is "Gemini": a model with its own weekly ("Gemini 4 Argon") keeps its
-        // name, or its 0% weekly overwrites the shared one in the family merge.
+        // Only the shared group is "Gemini": a model with a weekly of its own keeps its name, or its
+        // 0% weekly overwrites the shared one in the family merge.
         if lower.replacingOccurrences(of: "models", with: "").trimmingCharacters(in: .whitespaces) == "gemini" {
             return "Gemini"
         }
@@ -531,8 +540,7 @@ extension LiveUsageDataSource {
             let reset = (quota["resetTime"] as? String).flatMap { parseISO8601($0) }.map { projectAntigravityReset($0) }
             let status = ModelStatus(name: "", remainingPercent: max(0, min(100, remainingPercent)), resetAt: reset)
 
-            // Argon has a weekly of its own; letting it into the family would show its 0% as Gemini's.
-            if rawName.contains("gemini") && !rawName.contains("argon") {
+            if rawName.contains("gemini") {
                 gemini.append(status)
             } else if rawName.contains("claude") || rawName.contains("gpt-oss") || rawName.contains("model_openai_gpt_oss") {
                 claude.append(status)

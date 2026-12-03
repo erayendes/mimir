@@ -67,7 +67,6 @@ enum PaceFileWriter {
                 directory = AntigravityStatusLineHook().directory
                 keys = { label in
                     let name = label.lowercased()
-                    if name.contains("argon") { return "argon" }
                     if name.contains("gemini") { return "gemini" }
                     if name.contains("claude") || name.contains("gpt") { return "3p" }
                     return nil
@@ -112,7 +111,7 @@ enum PaceFileWriter {
                     resetAt: reset.timeIntervalSince1970,
                     remainingPercent: row.remainingPercent)
             }
-            // The widget's prominent rows omit a weekly-only Antigravity family (Argon).
+            // The widget's prominent rows omit a weekly-only Antigravity family.
             // The popover still computes its pace, so include that family here as well.
             if service.providerTitle == "Antigravity" {
                 for row in service.models where row.window == .weekly {

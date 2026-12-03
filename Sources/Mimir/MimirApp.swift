@@ -68,11 +68,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     /// this host, which opens the provider's app via `AppTarget`.
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls where url.scheme == "mimir" && url.host == "open" {
-            guard let app = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-                .queryItems?.first(where: { $0.name == "app" })?.value else { continue }
-            switch DeepLink.action(forApp: app) {
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            guard let app = items.first(where: { $0.name == "app" })?.value else { continue }
+            switch DeepLink.action(forApp: app, login: items.contains { $0.name == "login" }) {
             case .openProvider(let provider):
                 AppTarget.open(provider)
+            case .openLogin(let service):
+                AppTarget.openLogin(service)
             case .openSelfAndRefresh:
                 // A stale Claude/Codex widget was tapped: open our panel with a user-initiated
                 // refresh, which may read Claude Code's keychain and renew stale Codex logins.
@@ -772,15 +774,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         // `!isStale` guard is load-bearing: a card served from a snapshot / a refilled estimate is
         // `isStale`, so a low alert is never raised off an inferred number. Refills fire off the
         // window's reset clock (see `fireRefillIfDue`), so a reading flickering back to 100 can't
-        // announce one. Antigravity has no service-level windows: each group row (Gemini, Claude,
-        // Argon) is its own window, read live from the app or `agy`.
+        // announce one. Antigravity has no service-level windows: each group row (Gemini, Claude)
+        // is its own window, read live from the app or `agy`.
         for service in store.services where service.isAvailable && !service.isStale {
             if service.name == "Antigravity" {
                 for row in service.models where row.valueText == nil {
                     guard let window = row.window else { continue }
-                    // Short titles: "Gemini", "Argon", and "Claude (AGY)" so it isn't read as Claude Code.
-                    let title = row.name == "Claude" ? "Claude (AGY)"
-                        : row.name.contains("Argon") ? "Argon" : row.name
+                    // "Claude (AGY)" so it isn't read as Claude Code.
+                    let title = row.name == "Claude" ? "Claude (AGY)" : row.name
                     evaluateWindow(name: "Antigravity \(row.name)", title: title, account: service.account?.email,
                                    window: window == .session ? .fiveHour : .weekly,
                                    percent: row.remainingPercent, resetAt: row.resetAt)

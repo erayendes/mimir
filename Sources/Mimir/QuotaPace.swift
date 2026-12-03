@@ -22,8 +22,8 @@ struct QuotaPace: Equatable {
     let emptyFor: TimeInterval?
     /// What is still left at the reset at this pace, when it lasts.
     let leftAtReset: Int?
-    /// Early in the window: how long until a pace is given.
-    var estimateIn: TimeInterval? = nil
+    /// Too little spent to call a pace yet, so there is no forecast to give.
+    var unused = false
 
     /// `history` is this window's earlier readings (see `QuotaHistory`); only about the last day counts.
     static func compute(remaining: Int, resetAt: Date, window: TimeInterval, now: Date,
@@ -33,21 +33,30 @@ struct QuotaPace: Equatable {
         let elapsed = max(0, window - left)
         let remaining = Double(max(0, min(100, remaining)))
         let ideal = max(0, 100 * (1 - elapsed / window))
-        // Too early to call until the window has seen a day and a night, and 5% of a long one.
-        guard elapsed >= Self.earlyStretch(window) else {
-            return QuotaPace(tone: .early, idealPercent: nil, lastsFor: nil, emptyFor: nil,
-                             leftAtReset: nil, estimateIn: Self.earlyStretch(window) - elapsed)
+        let stretch = Self.earlyStretch(window)
+        let early = elapsed < stretch
+        // Zero use is never a pace.
+        guard remaining < 100 else {
+            return QuotaPace(tone: early ? .early : .green, idealPercent: early ? nil : ideal,
+                             lastsFor: nil, emptyFor: nil, leftAtReset: nil, unused: true)
         }
-        let average = (100 - remaining) / elapsed
+        // Until the window has seen a day and a night (and 5% of a long one), what's spent counts as
+        // that whole stretch's use: a morning's work divided by the morning alone reads as a night of it too.
+        let average = (100 - remaining) / max(elapsed, stretch)
         // The last day's pace, from the reading nearest a day back, once that spans at least three hours.
         // History reaches a little past a day, so a night with the Mac off doesn't leave a hole here.
-        let first = history.filter { now.timeIntervalSince($0.at) <= QuotaHistory.keep }
-            .min { abs(now.timeIntervalSince($0.at) - 86_400) < abs(now.timeIntervalSince($1.at) - 86_400) }
+        let day = history.filter { now.timeIntervalSince($0.at) <= QuotaHistory.keep }.sorted { $0.at < $1.at }
+        let first = day.min { abs(now.timeIntervalSince($0.at) - 86_400) < abs(now.timeIntervalSince($1.at) - 86_400) }
         let span = first.map { now.timeIntervalSince($0.at) } ?? 0
         let recent = first.flatMap { span >= 3 * 3600 ? max(0, Double($0.percent) - remaining) / span : nil }
+        // How long nothing more has been spent: since the first of the latest readings already at this level.
+        let idle = day.reversed().prefix { Double($0.percent) <= remaining }.last.map { now.timeIntervalSince($0.at) } ?? 0
+        // Today's pace fades back to the window's average once use stops: most of it gone in half a day.
+        let paced = recent.map { average + ($0 - average) * exp(-idle / (6 * 3600)) }
         // A full day of readings is how it's being spent now, faster or slower than the week so far.
         // Less than that only ever adds to the average: a quiet week shouldn't hide today's burst.
-        let rate = if let recent, span >= 20 * 3600 { recent } else { max(average, recent ?? 0) }
+        // Early on there is no day to compare with: the stretch's average is the pace.
+        let rate = if early { average } else if let paced, span >= 20 * 3600 { paced } else { max(average, paced ?? 0) }
         guard rate > 0 else {
             return QuotaPace(tone: .green, idealPercent: ideal, lastsFor: nil, emptyFor: nil,
                              leftAtReset: Int(remaining))
@@ -67,7 +76,7 @@ struct QuotaPace: Equatable {
     /// no pace, and the widget follows. A lone long window (no session) isn't gated; it is the face.
     static func gated(weekly: Int?, session: Int?) -> Bool { weekly == 0 && session != nil }
 
-    /// How long a window runs before its pace is judged: 5% of it, but never under a day.
+    /// The shortest span a pace is judged over: 5% of the window, but never under a day.
     static func earlyStretch(_ window: TimeInterval) -> TimeInterval { max(0.05 * window, 86_400) }
 
     /// The widget's line, red only: how long the window sits empty.
@@ -77,29 +86,13 @@ struct QuotaPace: Equatable {
     }
 
     /// What a click on the capsule says: how long what's left lasts and how long it then sits empty,
-    /// or what is left at the reset — or, early in the window, how long until there is a forecast.
+    /// or what is left at the reset — or, before there is enough use, that there is no forecast yet.
     var info: String? {
-        if let estimateIn {
-            let (count, unit) = Self.startsIn(estimateIn)
-            let key: String = switch unit {
-            case .minute: String(localized: "pace.early.minutes")
-            case .hour: String(localized: "pace.early.hours")
-            default: String(localized: "pace.early.days")
-            }
-            return String(format: key, count)
-        }
+        if unused { return String(localized: "pace.unused") }
         if let lastsFor, let emptyFor {
             return Self.spanText(lastsFor, "pace.lasts") + "\n" + Self.spanText(emptyFor, "pace.empty")
         }
         return leftAtReset.map { String(format: String(localized: "pace.leftAtReset"), $0) }
-    }
-
-    /// A wait in whole minutes under an hour, hours under a day, days past that; never zero. A
-    /// duration, not a clock time: Turkish suffixes change with the hour.
-    static func startsIn(_ interval: TimeInterval) -> (count: Int, unit: Calendar.Component) {
-        if interval < 3600 { return (max(1, Int((interval / 60).rounded())), .minute) }
-        if interval < 86_400 { return (max(1, Int((interval / 3600).rounded())), .hour) }
-        return (Int((interval / 86_400).rounded()), .day)
     }
 
     /// Under a day in whole hours (at least one), from there in whole days.

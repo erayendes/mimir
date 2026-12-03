@@ -45,7 +45,8 @@ final class AntigravityProviderTests: XCTestCase {
         XCTAssertEqual(output, "", "a timed-out CLI response must not be used as quota data")
     }
 
-    func testRealStatusLineKeysKeepArgonSeparateFromGemini() throws {
+    /// Argon's old bucket (gone since Argon joined Gemini's group in 2026-11) makes no row of its own.
+    func testRealStatusLineKeysIgnoreTheOldArgonBucket() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -61,24 +62,40 @@ final class AntigravityProviderTests: XCTestCase {
         try JSONSerialization.data(withJSONObject: ["quota": quota]).write(to: path)
         let now = Date()
         let status = try XCTUnwrap(ds.readAntigravityHookUsage(path: path.path, now: now))
-        XCTAssertEqual(status.models.count, 5)
+        XCTAssertEqual(status.models.map(\.name), ["Gemini", "Gemini", "Claude", "Claude"])
         XCTAssertEqual(status.models.filter { $0.name == "Gemini" && $0.window == .weekly }.map(\.remainingPercent), [70])
-        XCTAssertEqual(status.models.filter { $0.name == "Gemini 4 Argon" && $0.window == .weekly }.map(\.remainingPercent), [20])
+    }
+
+    /// agy's status line gives an unused window the unset 1970 reset: the family stays, with no reset.
+    func testStatusLineKeepsAnUnusedFamilyWithItsUnsetReset() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let path = directory.appendingPathComponent("usage.json")
+        let unset: [String: Any] = ["remaining_fraction": 1, "reset_time": "1970-01-01T00:00:00Z", "reset_in_seconds": 0]
+        let quota: [String: [String: Any]] = [
+            "3p-5h": unset, "3p-weekly": unset,
+            "gemini-5h": ["remaining_fraction": 1, "reset_time": "2099-01-01T00:00:00Z", "reset_in_seconds": 300],
+        ]
+        try JSONSerialization.data(withJSONObject: ["quota": quota]).write(to: path)
+        let status = try XCTUnwrap(ds.readAntigravityHookUsage(path: path.path, now: Date()))
+        let claude = status.models.filter { $0.name == "Claude" }
+        XCTAssertEqual(claude.map(\.remainingPercent), [100, 100])
+        XCTAssertEqual(claude.map(\.resetAt), [nil, nil])
     }
 
     func testSummaryFillsOnlyMissingGroupFromHook() {
         let reset = Date().addingTimeInterval(3_600)
         let summary = service([
             ModelStatus(name: "Gemini", remainingPercent: 70, resetAt: reset, window: .weekly),
-            ModelStatus(name: "Claude", remainingPercent: 60, resetAt: reset, window: .weekly),
         ])
         let hook = service([
             ModelStatus(name: "Gemini", remainingPercent: 10, resetAt: reset, window: .weekly),
-            ModelStatus(name: "Gemini 4 Argon", remainingPercent: 20, resetAt: reset, window: .weekly),
+            ModelStatus(name: "Claude", remainingPercent: 20, resetAt: reset, window: .weekly),
         ])
         let result = ds.completeAntigravityWindows(summary, hook: hook, snapshotRows: [])
-        XCTAssertEqual(result.models.map(\.name), ["Gemini", "Claude", "Gemini 4 Argon"])
-        XCTAssertEqual(result.models.map(\.remainingPercent), [70, 60, 20])
+        XCTAssertEqual(result.models.map(\.name), ["Gemini", "Claude"])
+        XCTAssertEqual(result.models.map(\.remainingPercent), [70, 20])
     }
 
     func testNarrowFallbackKeepsOnlyUnexpiredMissingSnapshotWindow() {
@@ -95,6 +112,18 @@ final class AntigravityProviderTests: XCTestCase {
         XCTAssertEqual(result.models.map(\.name), ["Gemini", "Gemini"])
         XCTAssertEqual(result.models.map(\.window), [.session, .weekly])
         XCTAssertEqual(result.models.map(\.remainingPercent), [80, 40])
+    }
+
+    /// A family no live source reports any more (Argon after it joined Gemini) is not kept alive
+    /// from the snapshot, even before its saved reset.
+    func testSnapshotDoesNotRestoreADroppedFamily() {
+        let now = Date()
+        let current = service([ModelStatus(name: "Gemini", remainingPercent: 80,
+                                           resetAt: now.addingTimeInterval(600), window: .session)])
+        let saved = [ModelStatus(name: "Gemini 4 Argon", remainingPercent: 99,
+                                 resetAt: now.addingTimeInterval(86_400), window: .weekly)]
+        let result = ds.completeAntigravityWindows(current, snapshotRows: saved, now: now)
+        XCTAssertEqual(result.models.map(\.name), ["Gemini"])
     }
 
     private func service(_ models: [ModelStatus]) -> ServiceStatus {
@@ -143,6 +172,18 @@ final class AntigravityProviderTests: XCTestCase {
         let rows = ds.antigravityQuotaSummaryRows(groups: groups)
         XCTAssertEqual(rows.first { $0.window == .session }?.remainingPercent, 90)
         XCTAssertEqual(rows.first { $0.window == .weekly }?.remainingPercent, 50)
+    }
+
+    func testUnsetEpochResetIsNoReset() {
+        // An unused window comes back with protobuf's unset Timestamp; read as a lapsed reset, it
+        // rolled forward to invented clocks and greyed the whole card on every snapshot read.
+        let groups: [[String: Any]] = [[
+            "name": "Claude",
+            "buckets": [["id": "3p-5h", "remaining_fraction": 1.0, "reset_time": "1970-01-01T00:00:00Z"]],
+        ]]
+        let rows = ds.antigravityQuotaSummaryRows(groups: groups)
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertNil(rows.first?.resetAt)
     }
 
     func testFallsBackToFlatWindowFieldWhenIdIsInconclusive() {
@@ -212,7 +253,7 @@ final class AntigravityProviderTests: XCTestCase {
 
     func testNewModelNamesUseExistingFallbackFamilies() {
         let cases: [(String, String?)] = [
-            ("Gemini 4 Argon", nil),
+            ("Gemini 4 Argon", "Gemini"),
             ("Gemini 4 Hydrogen", "Gemini"),
             ("Orchestrator (Argon)", nil),
             ("Gemini 3.8 Flash", "Gemini"),

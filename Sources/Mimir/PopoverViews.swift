@@ -20,6 +20,7 @@ struct PopoverView: View {
     /// settings are never clipped under a short quota face nor padded out under a tall one.
     @State private var quotaHeight: CGFloat = 0
     @State private var settingsHeight: CGFloat = 0
+    @State private var headerHeight: CGFloat = 0
     /// The panel stops at the screen's height; when cards run past it, the bottom edge fades so the
     /// rest reads as "scroll for more" rather than as the end of the list.
     @State private var moreBelow = false
@@ -54,31 +55,40 @@ struct PopoverView: View {
     private func flip() { showingSettings.toggle(); reportHeight() }
 
     private func reportHeight() {
-        onContentHeightChange(showingSettings ? settingsHeight : quotaHeight)
+        onContentHeightChange(showingSettings ? settingsHeight : headerHeight + quotaHeight)
     }
 
     @ViewBuilder
     private func quotaFace(now: Date) -> some View {
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        BrandingHeader(onGear: { flip() }, refreshing: store.isRefreshing)
-                        notificationBanner
-                        contentView(now: now)
-                        MilowdaMark(checkForUpdates: settings.checkForUpdates)
-                    }
-                    .padding(.vertical, 4)
-                    .measuringHeight { quotaHeight = $0; reportHeight() }
+        // The header stays put and the cards scroll up under it, so the gear is always one click away.
+        VStack(spacing: 0) {
+            BrandingHeader(onGear: { flip() }, refreshing: store.isRefreshing)
+                .padding(.top, 4)
+                .measuringHeight { headerHeight = $0; reportHeight() }
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
+                    notificationBanner
+                    contentView(now: now)
+                    MilowdaMark(checkForUpdates: settings.checkForUpdates)
                 }
-                .modifier(MoreBelowTracker(moreBelow: $moreBelow))
-                .mask {
-                    VStack(spacing: 0) {
-                        Color.black
-                        LinearGradient(colors: [.black, .black.opacity(moreBelow ? 0 : 1)],
-                                       startPoint: .top, endPoint: .bottom)
-                            .frame(height: 36)
-                    }
-                    .animation(.easeOut(duration: 0.2), value: moreBelow)
+                .padding(.bottom, 4)
+                .measuringHeight { quotaHeight = $0; reportHeight() }
+            }
+            .modifier(MoreBelowTracker(moreBelow: $moreBelow))
+            .mask {
+                VStack(spacing: 0) {
+                    // Soft top edge where cards pass under the header; at rest it covers only
+                    // the first card's top padding.
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 10)
+                    Color.black
+                    LinearGradient(colors: [.black, .black.opacity(moreBelow ? 0 : 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: 36)
                 }
+                .animation(.easeOut(duration: 0.2), value: moreBelow)
+            }
+        }
     }
 
     /// Local builds only: `open --env MIMIR_DEMO_ONLY=Codex /Applications/Mimir.app` shows just
@@ -591,8 +601,9 @@ struct ServiceCard: View {
                         .stroke(Color.primary.opacity(0.08), lineWidth: 1)
                 )
         )
-        // Dim a stale snapshot so it reads as "last known, not live".
-        .opacity(service.isStale ? 0.66 : 1)
+        // Dim a stale snapshot so it reads as "last known, not live" — but not a lost login, whose
+        // front carries what to do about it.
+        .opacity(service.isStale && !service.needsLogin ? 0.66 : 1)
     }
 
     // MARK: Renewal passes
@@ -642,7 +653,7 @@ struct ServiceCard: View {
 
     /// A model's own weekly as a full-width row: what's left, the model, when it resets — green / amber /
     /// red by its pace, the same as a panel's capsule, but without the line.
-    private func modelLimitPill(_ row: (name: String, percent: Int, resetAt: Date?)) -> some View {
+    private func modelLimitPill(_ row: (name: String, percent: Int, resetAt: Date?, pace: QuotaPace?)) -> some View {
         HStack(spacing: 6) {
             Text("\(row.percent)%")
                 .monospacedDigit()
@@ -653,7 +664,7 @@ struct ServiceCard: View {
             Text(relDuration(row.resetAt, now) ?? "—").monospacedDigit()
         }
         .font(.system(size: 10.5, weight: .medium))
-        .foregroundStyle(paceColor(pace(row.name, row.percent, row.resetAt, 7 * 86_400), row.percent))
+        .foregroundStyle(paceColor(row.pace, row.percent))
         .padding(.horizontal, Self.chipInset).padding(.vertical, 4)
         .frame(maxWidth: .infinity)
         .background(Capsule().fill(Color.primary.opacity(0.06)))
@@ -696,7 +707,11 @@ struct ServiceCard: View {
     /// exactly one pair and so exactly one panel.
     private var panels: [PanelData] {
         var panels = quotaPanels
-        for i in panels.indices { panels[i].stale = service.isStale }
+        for i in panels.indices {
+            panels[i].stale = service.isStale
+            panels[i].loginNote = service.needsLogin ? service.statusNote : nil
+            panels[i].service = service.name
+        }
         if !panels.isEmpty {
             panels[0].plan = service.account?.plan
             panels[0].email = service.account?.email
@@ -706,7 +721,7 @@ struct ServiceCard: View {
 
     private var quotaPanels: [PanelData] {
         guard hasServiceQuotas else {
-            return antigravityPanelFamilies.map { family in
+            return service.panelFamilies.map { family in
                 PanelData(title: family.name, iconName: service.iconName,
                           session: family.session.map { ($0.percent, $0.resetAt) },
                           weekly: family.weekly.map { ($0.percent, $0.resetAt) },
@@ -728,7 +743,7 @@ struct ServiceCard: View {
                                      service.weeklyWindowSeconds ?? 7 * 86_400))]
             // A quota beside the plan's own (Codex's Luna Reserve) is a quota in its own right, so it
             // gets its own panel under its own name — the same treatment as an Antigravity family.
-            + families(in: service.models.filter { $0.groupLabel == LiveUsageDataSource.codexExtraLimitGroup })
+            + ServiceStatus.families(in: service.models.filter { $0.groupLabel == LiveUsageDataSource.codexExtraLimitGroup })
                 .map { family in
                     PanelData(title: family.name, iconName: service.iconName,
                               session: family.session.map { ($0.percent, $0.resetAt) },
@@ -776,51 +791,15 @@ struct ServiceCard: View {
 
     /// Antigravity grouped by family, preserving first-seen order, each family carrying
     /// its own session (5h) and weekly (7g) so they render together.
-    private var antigravityFamilies: [(name: String, session: (percent: Int, resetAt: Date?)?, weekly: (percent: Int, resetAt: Date?)?)] {
-        families(in: service.models)
-    }
-
-    /// The families that get a panel: those with a five-hour window. A weekly-only family is one
-    /// model's own cap and goes to a chip — unless no family has a session, when all stay panels.
-    private var antigravityPanelFamilies: [(name: String, session: (percent: Int, resetAt: Date?)?, weekly: (percent: Int, resetAt: Date?)?)] {
-        let withSession = antigravityFamilies.filter { $0.session != nil }
-        return withSession.isEmpty ? antigravityFamilies : withSession
-    }
-
-    /// Weekly caps on a single model (Claude's Fable, Antigravity's Gemini 4 Argon). They only bite
-    /// when you pick that model, so each rides a chip under the panels instead of claiming one.
-    private var modelLimitRows: [(name: String, percent: Int, resetAt: Date?)] {
-        if hasServiceQuotas {
-            return service.models.filter { $0.valueText == nil && $0.groupLabel == nil }
-                .map { ($0.name, $0.remainingPercent, $0.resetAt) }
-        }
-        let panelNames = Set(antigravityPanelFamilies.map(\.name))
-        return antigravityFamilies.compactMap { family in
-            guard !panelNames.contains(family.name), let weekly = family.weekly else { return nil }
-            return (family.name, weekly.percent, weekly.resetAt)
+    /// Weekly caps on a single model and weekly-only Antigravity families, each on a chip; the weekly
+    /// ones take their pace, as on a panel.
+    private var modelLimitRows: [(name: String, percent: Int, resetAt: Date?, pace: QuotaPace?)] {
+        service.modelChips.map { chip in
+            (chip.name, chip.percent, chip.resetAt, chip.paceKey.flatMap { pace($0, chip.percent, chip.resetAt, 7 * 86_400) })
         }
     }
 
-    /// Rows grouped by name into session/weekly pairs, in the order they first appear.
-    private func families(in models: [ModelStatus]) -> [(name: String, session: (percent: Int, resetAt: Date?)?, weekly: (percent: Int, resetAt: Date?)?)] {
-        var order: [String] = []
-        var bag: [String: (session: (percent: Int, resetAt: Date?)?, weekly: (percent: Int, resetAt: Date?)?)] = [:]
-        for model in models where model.valueText == nil {
-            if bag[model.name] == nil { order.append(model.name); bag[model.name] = (nil, nil) }
-            if model.window == .weekly {
-                bag[model.name]?.weekly = (model.remainingPercent, model.resetAt)
-            } else {
-                bag[model.name]?.session = (model.remainingPercent, model.resetAt)
-            }
-        }
-        return order.map { (name: $0, session: bag[$0]?.session ?? nil, weekly: bag[$0]?.weekly ?? nil) }
-    }
-
-    /// True when the provider reports account-level windows (Claude/Codex) rather than per-family
-    /// ones (Antigravity).
-    private var hasServiceQuotas: Bool {
-        service.sessionRemainingPercent != nil || service.weeklyRemainingPercent != nil
-    }
+    private var hasServiceQuotas: Bool { service.hasServiceQuotas }
 
     /// "7d" / "30d", from the window's REAL length. nil when the provider didn't report one.
     private var longWindowLabel: String? {
@@ -853,6 +832,10 @@ struct PanelData {
     var pace: QuotaPace? = nil
     /// The long window was promoted to the face, so the face and the big number take its pace.
     var paceOnFace = false
+    /// The login is gone: the front says what to run instead of showing last-known numbers.
+    var loginNote: String? = nil
+    /// The card's service ("Claude Work"): a click on a lost login opens its login in a terminal.
+    var service: String? = nil
 
     /// A plan with one long window and no session (Codex Go's 30 days) shows it where the session
     /// sits — the big number, the clock and the face — instead of an empty corner above a capsule.
@@ -861,7 +844,7 @@ struct PanelData {
         return PanelData(title: title, iconName: iconName, session: weekly, weekly: nil,
                          weeklyLabel: weeklyLabel, sessionFallback: weeklyWindow,
                          weeklyWindow: weeklyWindow, gated: false, stale: stale, plan: plan, email: email,
-                         pace: pace, paceOnFace: true)
+                         pace: pace, paceOnFace: true, loginNote: loginNote, service: service)
     }
 }
 
@@ -895,13 +878,25 @@ struct ProviderPanel: View {
                 capsule(percent: 0, resetAt: nil).hidden()
             }
         }
-        // The back takes the front's exact room, so the card keeps its size either way.
-        .opacity(boxOpen && hasBox ? 0 : 1)
-        .overlay { if boxOpen, hasBox { back.transition(.opacity) } }
+        // The back and the plain faces take the gauge's exact room, so the card keeps its size.
+        .opacity((boxOpen && hasBox) || plainFace ? 0 : 1)
+        .overlay {
+            if boxOpen, hasBox {
+                back.transition(.opacity)
+            } else if let note = panel.loginNote {
+                loginFace(note)
+            } else if let spentAt {
+                spentFace(spentAt)
+            }
+        }
         .padding(9)
         .contentShape(Rectangle())
-        .onTapGesture { if hasBox { setBox(!boxOpen) } }
-        .pointingHandCursor(hasBox)
+        // A lost login has nothing behind it to turn over: the click opens its login instead.
+        .onTapGesture {
+            if panel.loginNote != nil, let service = panel.service { AppTarget.openLogin(service) }
+            else if hasBox { setBox(!boxOpen) }
+        }
+        .pointingHandCursor(hasBox || panel.loginNote != nil)
         // The popover hiding (or another app coming forward) takes the key window away.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
             boxOpen = false
@@ -914,11 +909,65 @@ struct ProviderPanel: View {
                     // it, so a full window reads as a tinted face rather than a solid block.
                     Rectangle()
                         .fill(faceColor.opacity(0.12))
-                        .frame(width: geo.size.width * CGFloat(clampPct(panel.session?.percent ?? 0)) / 100)
+                        .frame(width: plainFace ? 0
+                               : geo.size.width * CGFloat(clampPct(panel.session?.percent ?? 0)) / 100)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         )
+    }
+
+    /// When the spent window refills — the long one first, as it gates the session beside it.
+    private var spentAt: Date? {
+        SpentFace.reset(session: panel.session, long: panel.weekly, now: now)
+    }
+
+    /// A lost login or a spent window: no gauge, just what matters now.
+    private var plainFace: Bool { panel.loginNote != nil || spentAt != nil }
+
+    /// What to run to log in again, where the numbers were — they're last-known and can't come back
+    /// until the login does.
+    private func loginFace(_ note: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            titleRow
+            Spacer(minLength: 0)
+            // On the spent face's title line, in its size: the hidden title and reset row hold that place.
+            ZStack(alignment: .topLeading) {
+                VStack(alignment: .leading, spacing: 5) { Text("0").fontWeight(.semibold); labelled("clock", "0") }.hidden()
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Image(systemName: "person.crop.circle.badge.exclamationmark").font(.system(size: 9, weight: .regular))
+                    // A word joiner keeps "/login" whole: a line may otherwise break right after its slash.
+                    Text(note.replacingOccurrences(of: "/", with: "/\u{2060}"))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .font(.system(size: 10.5, weight: .medium))
+            .foregroundStyle(Color.primary.opacity(0.8))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// A spent window: how long until it refills and the day and hour it does, in the reset row's
+    /// size and the spent colour — this window is out until then.
+    private func spentFace(_ at: Date) -> some View {
+        // A promoted lone window (Codex Go) sits in the session's place but is the long one.
+        let long = panel.paceOnFace || SpentFace.longIsSpent(panel.weekly, now: now)
+        return VStack(alignment: .leading, spacing: 5) {
+            titleRow
+            Spacer(minLength: 0)
+            // Which window is out: the countdown alone doesn't say whether it's the five hours or the week.
+            Text(SpentFace.title(long: long, days: long ? quotaWindowDays(panel.weeklyWindow) : nil))
+                .fontWeight(.semibold)
+            // Side by side, as the capsule's reset row lays them out.
+            HStack(spacing: 10) {
+                labelled("timer", SpentFace.countdown(at.timeIntervalSince(now), dayUnit: TimeFormatter.dayUnit))
+                labelled("clock", SpentFace.moment(at))
+                Spacer(minLength: 0)
+            }
+        }
+        .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+        .foregroundStyle(quotaStatusColor(0))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var faceColor: Color {
@@ -974,32 +1023,36 @@ struct ProviderPanel: View {
     /// writes it — then the reset clock over the countdown and the number.
     private var header: some View {
         HStack(alignment: .top, spacing: 8) {
-            HStack(spacing: 4) {
-                BrandIconView(iconName: panel.iconName, size: 13)
-                    .foregroundStyle(Color.primary.opacity(0.9))
-                    .frame(width: 13, height: 13)
-                    .padding(.trailing, 2)
-                Text(panel.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.primary.opacity(0.9))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                if let plan = panel.plan {
-                    Text(plan)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Color.primary.opacity(0.42))
-                        .lineLimit(1)
-                        .fixedSize()
-                }
-            }
-            // Every point left of the clock goes to the name before the spacer takes any: shared
-            // evenly, the spacer took half and cut "Claude" to "Clau…".
-            .layoutPriority(1)
+            titleRow
             // No minimum: the row's own spacing already parts the name from the clock, and the
             // six points it held are what "Claude Team" was short of.
             Spacer(minLength: 0)
             sessionBlock
         }
+    }
+
+    private var titleRow: some View {
+        HStack(spacing: 4) {
+            BrandIconView(iconName: panel.iconName, size: 13)
+                .foregroundStyle(Color.primary.opacity(0.9))
+                .frame(width: 13, height: 13)
+                .padding(.trailing, 2)
+            Text(panel.title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.primary.opacity(0.9))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            if let plan = panel.plan {
+                Text(plan)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Color.primary.opacity(0.42))
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
+        // Every point left of the clock goes to the name before the spacer takes any: shared
+        // evenly, the spacer took half and cut "Claude" to "Clau…".
+        .layoutPriority(1)
     }
 
     private func setBox(_ open: Bool) {

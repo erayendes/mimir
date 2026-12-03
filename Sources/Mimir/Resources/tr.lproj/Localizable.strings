@@ -52,7 +52,11 @@
 
 /* Status notes */
 "out of date" = "güncel değil";
-"token expired — open Claude Code" = "token süresi doldu — Claude Code'u açın";
+"spent.session" = "5 saatlik kota bitti";
+"spent.weekly" = "Haftalık kota bitti";
+"spent.days" = "%d günlük kota bitti";
+"token expired — open Claude Code" = "Claude Code'u açın.";
+"token expired — run /login in Claude Code" = "Claude Code'a /login olun.";
 "claude token missing" = "Claude token'ı bulunamadı";
 "open Claude Code to refresh Claude" = "Claude'u yenilemek için Claude Code'u açın";
 "open Antigravity or Cockpit" = "Antigravity veya Cockpit'i aç";
@@ -102,7 +106,7 @@
 "Weekly limit for this model" = "Bu modelin haftalık sınırı";
 "Cloud session credits" = "Bulut oturum kredisi";
 "expires %@" = "bitiş %@";
-"token expired — run codex login" = "oturum süresi doldu — codex login çalıştır";
+"token expired — run codex login" = "Codex'e codex login olun.";
 "%@ limit" = "%@ limit";
 "Cloud credit" = "Bulut kredisi";
 "Open at login" = "Girişte aç";
@@ -128,6 +132,4 @@
 "pace.empty.hours" = "Yenilenene kadar ~%lld saat kotasız kalırsınız";
 "pace.empty.days" = "Yenilenene kadar ~%lld gün kotasız kalırsınız";
 "pace.leftAtReset" = "Bu tempoyla ~%%%lld kotanızı kullanmayacaksınız";
-"pace.early.minutes" = "Tahmin %lld dakika sonra başlar";
-"pace.early.hours" = "Tahmin %lld saat sonra başlar";
-"pace.early.days" = "Tahmin %lld gün sonra başlar";
+"pace.unused" = "Tahmin için henüz yeterli kullanım yok";

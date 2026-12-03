@@ -37,6 +37,15 @@ private struct FlatMetric: Identifiable {
     let metric: WindowMetric
     let label: String          // what the header reads: "Claude" for "Claude Work", "Gemini" for a family
     let plan: String?
+    let loginNote: String?     // the login is gone → the face says what to run instead of numbers
+
+    /// When the spent window refills (the long one first, as it gates the session). nil = nothing spent.
+    func spentAt(_ now: Date) -> Date? {
+        let m = metric
+        let long = m.isWeekly ? (percent: m.percent, resetAt: m.resetAt)
+            : m.weeklyPercent.map { (percent: $0, resetAt: m.weeklyResetAt) }
+        return SpentFace.reset(session: m.isWeekly ? nil : (m.percent, m.resetAt), long: long, now: now)
+    }
 }
 
 /// The app rewrites the payload at least every few minutes while it runs (see `WidgetBridge`), so
@@ -67,16 +76,16 @@ private extension WidgetPayload {
     func fiveHourFlat(at now: Date) -> [FlatMetric] {
         let frozen = now.timeIntervalSince(generatedAt) > payloadMaxAge
         return providers.filter(\.isAvailable)
-            .flatMap { p in p.fiveHour.map { FlatMetric(iconName: p.iconName, providerName: p.name, unavailable: p.unavailable, isStale: p.isStale || frozen, metric: $0.live(at: now), label: p.displayLabel($0), plan: p.plan) } }
+            .flatMap { p in p.fiveHour.map { FlatMetric(iconName: p.iconName, providerName: p.name, unavailable: p.unavailable, isStale: p.isStale || frozen, metric: $0.live(at: now), label: p.displayLabel($0), plan: p.plan, loginNote: p.loginNote) } }
     }
 }
 
 /// Deep link the unavailable empty state taps into: `mimir://open?app=<provider>`. The host app
 /// (MimirApp) handles the scheme and launches that provider's app via AppTarget — the widget
-/// extension is sandboxed and can't launch another app itself.
-private func widgetOpenURL(_ provider: String) -> URL? {
+/// extension is sandboxed and can't launch another app itself. `login` asks it for the login instead.
+private func widgetOpenURL(_ provider: String, login: Bool = false) -> URL? {
     let q = provider.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? provider
-    return URL(string: "mimir://open?app=\(q)")
+    return URL(string: "mimir://open?app=\(q)" + (login ? "&login=1" : ""))
 }
 
 struct DetailedWidgetView: View {
@@ -89,7 +98,9 @@ struct DetailedWidgetView: View {
         // never an out-of-range crash.
         if let payload = entry.payload, case let flat = payload.fiveHourFlat(at: entry.date), !flat.isEmpty {
             if let metric = smallMetric(flat) {
-                if family == .systemMedium {
+                if !metric.unavailable, metric.loginNote != nil || metric.spentAt(entry.date) != nil {
+                    PlainFace(metric: metric, now: entry.date)
+                } else if family == .systemMedium {
                     MediumView(metric: metric, now: entry.date)
                 } else {
                     SmallView(metric: metric, now: entry.date)
@@ -234,6 +245,62 @@ private struct SmallView: View {
 }
 
 // MARK: - Shared face pieces
+
+/// A lost login or a spent window: no gauge, no bar. The login's words in place of the numbers,
+/// or how long until the spent window refills and the day and hour it does.
+private struct PlainFace: View {
+    @Environment(\.widgetFamily) private var family
+    let metric: FlatMetric
+    let now: Date
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            MetricHeader(metric: metric)
+            Spacer(minLength: 0)
+            if let note = metric.loginNote {
+                // On the spent face's title line, in its size: the hidden title and reset row hold that place.
+                ZStack(alignment: .topLeading) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("0").font(.system(size: 11, weight: .semibold)); IconText(symbol: "clock", text: "0", size: 11)
+                    }.hidden()
+                    HStack(alignment: .firstTextBaseline, spacing: 3) {
+                        Image(systemName: "person.crop.circle.badge.exclamationmark")
+                            .font(.system(size: 11 * 0.92)).imageScale(.small)
+                        // A word joiner keeps "/login" whole: a line may otherwise break right after its slash.
+                        Text(note.replacingOccurrences(of: "/", with: "/\u{2060}"))
+                            .font(.system(size: 11)).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .foregroundStyle(Tok.secondary)
+            } else if let at = metric.spentAt(now) {
+                // The reset row's own icons and size, in the spent colour: this window is out until then.
+                let m = metric.metric
+                let long = m.isWeekly || SpentFace.longIsSpent(m.weeklyPercent.map { ($0, m.weeklyResetAt) }, now: now)
+                VStack(alignment: .leading, spacing: 4) {
+                    // Which window is out: the countdown alone doesn't say whether it's the five hours or the week.
+                    Text(SpentFace.title(long: long, days: m.isWeekly ? quotaWindowDays(m.windowSeconds) : nil))
+                        .font(.system(size: 11, weight: .semibold))
+                    // Side by side on Medium, as the capsule's reset row lays them out; stacked on Small,
+                    // where the face has the room and a long day name would crowd the row.
+                    let row = family == .systemMedium ? AnyLayout(HStackLayout(spacing: 10))
+                        : AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                    row {
+                        IconText(symbol: "gauge.with.needle",
+                                 text: SpentFace.countdown(at.timeIntervalSince(now),
+                                                           dayUnit: String(localized: "duration.unit.day")),
+                                 size: 11)
+                        IconText(symbol: "clock", text: SpentFace.moment(at), size: 11)
+                    }
+                }
+                .foregroundStyle(statusColor(0))
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // A lost login opens its login in a terminal; a frozen reading goes to the host, which refreshes.
+        .widgetURL(metric.loginNote != nil ? widgetOpenURL(metric.providerName, login: true)
+                   : metric.isStale ? widgetOpenURL(metric.providerName) : nil)
+    }
+}
 
 /// The face wash: a light tint spanning that share of the width, edge to edge (the widget's own
 /// mask rounds the corners). Solid at 0.22 went muddy against the face's grey.

@@ -9,6 +9,56 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+### [3.3] - 2026-12-03
+
+**Cards say what's wrong.** When a login has ended, the card says what to run in place of its numbers, and a click opens a Terminal window that runs that account's login. When Claude Code can still renew an expired token itself, the card says "Open Claude Code." instead. A spent card says which quota ran out (the five-hour, weekly or 30-day one) and shows in red how long until it refills and when. The widget shows the same.
+
+**A forecast from your first percent.** A weekly window's forecast starts as soon as something is spent: within the first day, what you have used counts as that whole day's use, so a busy morning doesn't read as a week's burn. Before any use, the bubble says there isn't enough use for a forecast yet. Once you stop after a burst, the bar calms back toward the week's average over a few hours.
+
+**Model caps name their window**, as in "Fable · 7d". The popover's header stays in place, and the cards scroll under it.
+
+Antigravity: Gemini 4 Argon counts in Gemini's quota, Claude models stay on the card while the IDE is closed, and an unused model no longer shows a reset in 1970.
+
+### [3.3-beta.6] - 2026-12-02
+
+**The forecast starts with your first percent.** A weekly window's forecast no longer waits a day: inside the first day, what you have spent counts as that whole day's use, so a busy morning doesn't read as a week's burn. Until anything is spent, the bubble says there isn't enough use for a forecast yet, instead of saying that all of your quota would go unused.
+
+The popover's header stays in place, and the cards scroll under it. Antigravity's Claude gets its own panel again, like Gemini.
+
+Sentry 9.32.0 and Sparkle 2.10.1.
+
+### [3.3-beta.5] - 2026-11-28
+
+**Model caps name their window.** Every model chip on a card says which window it counts, as in "Fable · 7d". Antigravity's Claude now sits under Gemini as two chips, "Claude · 5h" and "Claude · 7d", instead of a panel of its own.
+
+A spent card shows its countdown and reset time on one row, as a normal card does; the small widget stacks them under the title.
+
+Antigravity: Gemini 4 Argon now counts in Gemini's quota, as Google reports it, and no longer lingers on the card as a separate row.
+
+### [3.3-beta.4] - 2026-11-27
+
+**A lost login opens in a terminal.** Click a card whose login has ended, in the popover or the widget, and Mimir opens a Terminal window that runs that account's login: Claude Code itself (a second account in its own folder), or `codex login`. When Claude Code still holds what it needs to renew an expired token, the card says "Open Claude Code." instead of asking you to log in again.
+
+A spent card now says which quota ran out: the five-hour one, the weekly one or a 30-day one.
+
+Antigravity: its Claude models no longer disappear from the card and the widget while the IDE is closed.
+
+### [3.3-beta.3] - 2026-11-26
+
+A card whose login has ended says what to run in fewer words ("Run /login in Claude Code.", "Run codex login in Terminal."), on the line where a spent card shows its countdown, in the popover and the widget. A spent window's countdown and reset day are now red.
+
+### [3.3-beta.2] - 2026-11-26
+
+Widget: the note on a card whose login has ended now starts under its icon, so the whole line (what to run) fits instead of being cut off.
+
+### [3.3-beta.1] - 2026-11-26
+
+**Cards say what's wrong.** When a login has ended, the card shows what to run in place of its numbers: `/login` in Claude Code, `codex login` for Codex. A quota spent to 0% shows the time until it refills and the day and hour it does, the weekly or 30-day window first, then the five-hour one. The widget shows the same.
+
+**The pace calms down after a burst.** Heavy use still turns a weekly bar red right away. Once you stop, the last day's burst fades back toward the week's average over a few hours, so the bar turns amber, then green, when what's left will last.
+
+Antigravity: a model that hasn't been used no longer shows a reset in 1970.
+
 ### [3.2] - 2026-11-21
 
 **Pace, not just percentage.** Weekly and 30-day bars are coloured by whether your current pace lasts until the reset. A mark in the bar shows where you should be with even use, and red bars say how long you'd go without quota. Click a card to turn it over: the account's e-mail, when the quota runs out at this pace, or how much will go unused. The widget shows the same colours. The idea and the method behind the forecast come from the script [@ilkerutlu](https://github.com/ilkerutlu) shared, thank you.
@@ -756,6 +806,56 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenecektir.
 
 Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) standardına,
 sürümlendirme ise [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kurallarına uygundur.
+
+### [3.3] - 2026-12-03
+
+**Kartlar sorunu söylüyor.** Giriş süresi dolunca kart, sayıların yerine çalıştırmanız gereken komutu gösteriyor; karta tıklayınca o hesabın girişini çalıştıran bir Terminal penceresi açılıyor. Claude Code süresi dolan token'ı kendisi yenileyebiliyorsa kart "Claude Code'u açın." diyor. Kotası biten kart hangi kotanın bittiğini (5 saatlik, haftalık ya da 30 günlük) söylüyor, dolmasına kalan süreyi ve dolacağı zamanı kırmızıyla gösteriyor. Widget da aynısını gösteriyor.
+
+**Tahmin ilk yüzdeyle başlıyor.** Haftalık pencerenin tahmini bir şey harcanır harcanmaz başlıyor: ilk gün içinde harcadığınız, o günün tamamının kullanımı sayılıyor; böylece yoğun bir sabah haftalık tüketim gibi okunmuyor. Hiç harcama yokken balon, tahmin için henüz yeterli kullanım olmadığını söylüyor. Yoğun kullanımdan sonra bıraktığınızda çubuk birkaç saat içinde haftanın ortalamasına doğru duruluyor.
+
+**Model kotaları penceresini söylüyor**: "Fable · 7g" gibi. Popover'ın başlığı yerinde kalıyor, kartlar altından kayıyor.
+
+Antigravity: Gemini 4 Argon Gemini kotasından sayılıyor, IDE kapalıyken Claude modelleri kartta kalıyor ve hiç kullanılmamış bir model artık 1970'te sıfırlanıyor gibi görünmüyor.
+
+### [3.3-beta.6] - 2026-12-02
+
+**Tahmin ilk yüzdeyle başlıyor.** Haftalık pencerenin tahmini artık bir gün beklemiyor: ilk gün içinde harcadığınız, o günün tamamının kullanımı sayılıyor; böylece yoğun bir sabah haftalık tüketim gibi okunmuyor. Hiç harcama yokken balon, kotanın tamamının kullanılmayacağını söylemek yerine tahmin için henüz yeterli kullanım olmadığını söylüyor.
+
+Popover'ın başlığı yerinde kalıyor, kartlar altından kayıyor. Antigravity'nin Claude'u yeniden Gemini gibi kendi panelinde.
+
+Sentry 9.32.0 ve Sparkle 2.10.1.
+
+### [3.3-beta.5] - 2026-11-28
+
+**Model kotaları penceresini söylüyor.** Karttaki her model çipi hangi pencereyi saydığını gösteriyor: "Fable · 7g" gibi. Antigravity'nin Claude'u artık ayrı bir panel yerine Gemini'nin altında iki çip olarak duruyor: "Claude · 5s" ve "Claude · 7g".
+
+Kotası biten kart, geri sayımı ve sıfırlanma zamanını normal karttaki gibi tek satırda gösteriyor; küçük widget'ta ikisi başlığın altında alt alta.
+
+Antigravity: Gemini 4 Argon artık Google'ın bildirdiği gibi Gemini kotasından sayılıyor ve kartta ayrı bir satır olarak kalmıyor.
+
+### [3.3-beta.4] - 2026-11-27
+
+**Biten giriş terminalde açılıyor.** Girişi biten karta popover'da ya da widget'ta tıkladığınızda Mimir, o hesabın girişini çalıştıran bir Terminal penceresi açıyor: Claude Code'un kendisi (ikinci hesapta kendi klasörüyle) ya da `codex login`. Claude Code süresi dolan token'ı kendisi yenileyebiliyorsa kart yeniden giriş istemek yerine "Claude Code'u açın." diyor.
+
+Kotası biten kart artık hangi kotanın bittiğini söylüyor: 5 saatlik, haftalık ya da 30 günlük.
+
+Antigravity: IDE kapalıyken Claude modelleri karttan ve widget'tan kaybolmuyor.
+
+### [3.3-beta.3] - 2026-11-26
+
+Girişi biten kart ne çalıştırmanız gerektiğini daha kısa söylüyor ("Claude Code'a /login olun.", "Codex'e codex login olun."); not, popover'da ve widget'ta kotası biten kartın geri sayımıyla aynı hizada. Kotası biten pencerenin geri sayımı ve sıfırlanma günü artık kırmızı.
+
+### [3.3-beta.2] - 2026-11-26
+
+Widget: girişi biten kartın notu artık ikonun altından başlıyor; ne çalıştırmanız gerektiği kesilmeden, tamamen görünüyor.
+
+### [3.3-beta.1] - 2026-11-26
+
+**Kartlar sorunu söylüyor.** Giriş süresi dolunca kart, sayıların yerine çalıştırmanız gereken komutu gösteriyor: Claude Code'da `/login`, Codex için `codex login`. Yüzde 0'a inen kota, dolmasına kalan süreyi ve dolacağı gün ile saati gösteriyor; önce haftalık ya da 30 günlük pencere, sonra beş saatlik. Widget da aynısını gösteriyor.
+
+**Tempo yoğun kullanımdan sonra duruluyor.** Yoğun kullanım haftalık çubuğu yine hemen kırmızıya çeviriyor. Kullanmayı bıraktığınızda son günün yoğunluğu birkaç saat içinde haftanın ortalamasına doğru sönüyor; kalan kota yetecekse çubuk önce sarıya, sonra yeşile dönüyor.
+
+Antigravity: hiç kullanılmamış bir model artık 1970'te sıfırlanıyor gibi görünmüyor.
 
 ### [3.2] - 2026-11-21
 

@@ -52,7 +52,11 @@
 
 /* Status notes */
 "out of date" = "out of date";
-"token expired — open Claude Code" = "token expired — open Claude Code";
+"spent.session" = "Five-hour quota used up";
+"spent.weekly" = "Weekly quota used up";
+"spent.days" = "%d-day quota used up";
+"token expired — open Claude Code" = "Open Claude Code.";
+"token expired — run /login in Claude Code" = "Run /login in Claude Code.";
 "claude token missing" = "claude token missing";
 "open Claude Code to refresh Claude" = "open Claude Code to refresh Claude";
 "open Antigravity or Cockpit" = "open Antigravity or Cockpit";
@@ -102,7 +106,7 @@
 "Weekly limit for this model" = "Weekly limit for this model";
 "Cloud session credits" = "Cloud session credits";
 "expires %@" = "expires %@";
-"token expired — run codex login" = "token expired — run codex login";
+"token expired — run codex login" = "Run codex login in Terminal.";
 "%@ limit" = "%@ limit";
 "Cloud credit" = "Cloud credit";
 "Open at login" = "Open at login";
@@ -128,6 +132,4 @@
 "pace.empty.hours" = "Then ~%lldh without quota until it renews";
 "pace.empty.days" = "Then ~%lldd without quota until it renews";
 "pace.leftAtReset" = "At this pace ~%lld%% of your quota goes unused";
-"pace.early.minutes" = "Forecast starts in %lldm";
-"pace.early.hours" = "Forecast starts in %lldh";
-"pace.early.days" = "Forecast starts in %lldd";
+"pace.unused" = "Not enough use for a forecast yet";
