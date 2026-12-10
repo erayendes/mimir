@@ -84,7 +84,7 @@
 "widget.config.description" = "Widget'ın hangi modeli göstereceğini seç.";
 
 /* Status menu */
-"Send anonymous statistics" = "Anonim istatistik gönder";
+"Usage and crash reports" = "Kullanım ve çökme raporları";
 "Quit Mimir" = "Mimir'den Çık";
 
 /* Prompt-free Claude hook */
@@ -116,10 +116,10 @@
 "Settings" = "Ayarlar";
 "Version %@ — check for updates" = "Sürüm %@ — güncellemeleri denetle";
 "Couldn't change the login item" = "Giriş öğesi değiştirilemedi";
-"Mimir opens when you sign in." = "Oturum açtığında Mimir açılır.";
+"Mimir opens when you sign in." = "Oturum açtığınızda Mimir açılır.";
 "When a quota is about to run out." = "Bir kota bitmek üzereyken haber verir.";
 "Reads Claude Code without a keychain prompt." = "Claude Code'u anahtar zinciri sormadan okur.";
-"Usage counts only, never your data." = "Yalnızca kullanım sayıları, verin asla.";
+"Sent to Google Firebase without account details." = "Google Firebase'e gider, hesap bilgisi içermez.";
 "Version" = "Sürüm";
 "Support Mimir" = "Mimir'e destek ol";
 "Join the beta" = "Beta'ya katıl";

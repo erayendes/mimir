@@ -15,6 +15,8 @@ final class UsageStore: ObservableObject {
     /// served from its snapshot instead of hitting the network (set after an HTTP 429 / expired
     /// token; cleared on the next live success). Stops Mimir hammering a failing endpoint.
     private var cooldownUntil: [String: Date] = [:]
+    /// The last `quota_fetch_failed` reason sent per service, so a lasting failure is reported once.
+    private var sentFetchFailures: [String: QuotaFetchFailure] = [:]
 
     /// Services whose "couldn't fetch" banner the user dismissed. Persisted so it survives a
     /// relaunch, but cleared as soon as the service reports data again — otherwise one dismissal
@@ -76,6 +78,11 @@ final class UsageStore: ObservableObject {
                 await source.fetchAll(skip: skip, userInitiated: userInitiated).sorted { $0.name < $1.name }
             }.value
             for status in result { self.applyCooldownOutcome(status) }
+            let failures = Telemetry.fetchFailuresToReport(result, skipped: skip, lastSent: &self.sentFetchFailures)
+            for (service, reason) in failures.sorted(by: { $0.key < $1.key }) {
+                Telemetry.signal("quota_fetch_failed", parameters: ["service": service, "reason": reason.rawValue])
+            }
+            Telemetry.noteProviders(result)
             self.forgetRecoveredDismissals(result)
             self.services = result
             self.isRefreshing = false
@@ -164,13 +171,13 @@ struct LiveUsageDataSource {
             group.addTask {
                 if skip.contains("Claude") { return [self.snapshotOrFallback("Claude", iconName: "claude").withAccount(claudeMain)] }
                 let cards = await withTimeout(seconds: 8) { await fetchClaudeCards(userInitiated: userInitiated) }
-                    ?? [self.snapshotOrFallback("Claude", iconName: "claude")]
+                    ?? [self.snapshotOrFallback("Claude", iconName: "claude").withFetchFailure(.timeout)]
                 return cards.map { $0.name == "Claude" ? $0.withAccount(claudeMain) : $0 }
             }
             group.addTask {
                 if skip.contains("Codex") { return [self.snapshotOrFallback("Codex", iconName: "codex").withAccount(codexMain)] }
                 return [(await withTimeout(seconds: 8) { await fetchCodex() }
-                    ?? self.snapshotOrFallback("Codex", iconName: "codex")).withAccount(codexMain)]
+                    ?? self.snapshotOrFallback("Codex", iconName: "codex").withFetchFailure(.timeout)).withAccount(codexMain)]
             }
             // Second logins (`~/.claude-work`, `~/.codex-work`): one card each, only when the dir exists.
             for (extra, account) in claudeExtras {
@@ -178,20 +185,20 @@ struct LiveUsageDataSource {
                     [(await withTimeout(seconds: 8) {
                         await fetchClaudeExtraAccount(name: extra.name, dir: extra.dir, userInitiated: userInitiated,
                                                      accountID: account?.id)
-                    } ?? self.snapshotOrFallback(extra.name, iconName: "claude")).withAccount(account)]
+                    } ?? self.snapshotOrFallback(extra.name, iconName: "claude").withFetchFailure(.timeout)).withAccount(account)]
                 }
             }
             for (extra, account) in codexExtras {
                 group.addTask {
                     if skip.contains(extra.name) { return [self.snapshotOrFallback(extra.name, iconName: "codex").withAccount(account)] }
                     return [(await withTimeout(seconds: 8) { await fetchCodex(name: extra.name, home: extra.dir) }
-                        ?? self.snapshotOrFallback(extra.name, iconName: "codex")).withAccount(account)]
+                        ?? self.snapshotOrFallback(extra.name, iconName: "codex").withFetchFailure(.timeout)).withAccount(account)]
                 }
             }
             group.addTask {
                 if skip.contains("Antigravity") { return [self.snapshotOrFallback("Antigravity", iconName: "antigravity").withInfoText(Self.antigravityInfo)] }
                 let status = await withTimeout(seconds: 8) { await fetchAntigravity() }
-                    ?? self.snapshotOrFallback("Antigravity", iconName: "antigravity")
+                    ?? self.snapshotOrFallback("Antigravity", iconName: "antigravity").withFetchFailure(.timeout)
                 return [status.withInfoText(Self.antigravityInfo)]
             }
 

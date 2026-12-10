@@ -254,8 +254,8 @@ struct SettingsFace: View {
                 row("lock.open", String(localized: "Prompt-free Claude tracking"),
                     String(localized: "Reads Claude Code without a keychain prompt."),
                     checked: flags.claudeHook, action: settings.toggleClaudeHook)
-                row("chart.bar", String(localized: "Send anonymous statistics"),
-                    String(localized: "Usage counts only, never your data."),
+                row("chart.bar", String(localized: "Usage and crash reports"),
+                    String(localized: "Sent to Google Firebase without account details."),
                     checked: flags.telemetry, action: settings.toggleTelemetry)
                 row("arrow.down.circle", String(localized: "Version"),
                     settings.version, action: settings.checkForUpdates)
@@ -365,7 +365,7 @@ struct MilowdaMark: View {
 
             Spacer(minLength: 0)
             Button {
-                Telemetry.signal("link.tapped", parameters: ["target": "milowda"])
+                Telemetry.signal("link_tapped", parameters: ["target": "milowda"])
                 NSWorkspace.shared.open(URL(string: "https://milowda.com")!)
             } label: {
                 Text("milowda")

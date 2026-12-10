@@ -1,6 +1,21 @@
 import Foundation
 
+enum QuotaFetchFailure: String {
+    case timeout, unavailable, network
+    case loginRequired = "login_required"
+    case rateLimited = "rate_limited"
+    case invalidResponse = "invalid_response"
+}
+
 struct ServiceStatus: Identifiable {
+    // Only an actual refresh outcome carries a failure. Snapshot reads during startup and cooldown do not.
+    private(set) var fetchFailure: QuotaFetchFailure?
+    func withFetchFailure(_ reason: QuotaFetchFailure?) -> Self {
+        var result = self
+        result.fetchFailure = reason
+        return result
+    }
+
     let id = UUID()
     let name: String
     let iconName: String
@@ -146,7 +161,7 @@ struct ServiceStatus: Identifiable {
             dataUnavailable: dataUnavailable,
             account: account ?? self.account,
             needsLogin: needsLogin ?? self.needsLogin
-        )
+        ).withFetchFailure(fetchFailure)
     }
 }
 
@@ -456,6 +471,15 @@ func lowQuotaThreshold(windowSeconds: TimeInterval?,
     return max(floor, Int((Double(base) * baseWindow / windowSeconds).rounded()))
 }
 
+/// A low warning sent while the service reported no reset is stored as 0. When a reset appears and
+/// the quota is still low, that warning belongs to this window: adopt the reset, or the same balance
+/// warns twice. If the quota has recovered by then the old warning is over: forget it, or it would
+/// swallow the first real warning of the next low spell.
+func lowWarnedResetOnceKnown(lastWarnedReset: Double?, resetStamp: Double, isLow: Bool, now: Double) -> Double? {
+    guard lastWarnedReset == 0, resetStamp > now else { return lastWarnedReset }
+    return isLow ? resetStamp : nil
+}
+
 /// Should the low-quota warning fire? Once per window, keyed on the reset it belongs to. Codex's
 /// 5-hour `reset_at` drifts forward WITHIN a window (it's anchored on usage, not on a fixed clock),
 /// so plain "stamp changed" re-warned every poll while the quota sat at zero. A reset we've already
@@ -463,5 +487,5 @@ func lowQuotaThreshold(windowSeconds: TimeInterval?,
 /// until it passes. A service reporting no reset at all stores 0 and warns once, as before.
 func lowAlertIsDue(lastWarnedReset: Double?, resetStamp: Double, now: Double) -> Bool {
     guard let last = lastWarnedReset else { return true }
-    return last != resetStamp && last <= now
+    return last > 0 && last != resetStamp && last <= now
 }

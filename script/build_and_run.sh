@@ -7,7 +7,7 @@ MODE="${1:-run}"
 # There is no separate dev app — stable and beta can't sit side by side anyway (one bundle id).
 #
 # Version: the release branch's version ("release/3.0-beta.4" → 3.0-beta.4), else the last tag.
-# `MimirLocalBuild` in Info.plist keeps Sentry and TelemetryDeck quiet. The build number is the
+# `MimirLocalBuild` in Info.plist disables Firebase collection. The build number is the
 # LAST RELEASED tag's plus a timestamp component (299999002.<epoch>):
 # Sparkle compares component-wise, so it leaves this build alone until the next release ships, then
 # replaces it with that notarized artifact; and chronod, which caches widget metadata by version,
@@ -29,6 +29,8 @@ case "$BRANCH" in
 esac
 export BUILD_NUMBER="$(bash script/build_number.sh "${LAST_TAG#v}").$(date +%s)"
 BUILD_ONLY=1 bash script/release.sh "$VERSION"
+# release.sh already embedded the optional Firebase plist.
+/usr/libexec/PlistBuddy -c "Add :FIREBASE_ANALYTICS_COLLECTION_DEACTIVATED bool true" "$APP_BUNDLE/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :MimirLocalBuild bool true" "$APP_BUNDLE/Contents/Info.plist"
 
 # Sign inside-out like CI (release.yml), from a temp dir: iCloud Drive re-adds xattrs codesign rejects.

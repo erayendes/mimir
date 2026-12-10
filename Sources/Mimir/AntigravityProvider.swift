@@ -46,13 +46,15 @@ extension LiveUsageDataSource {
         // Live sources gone (IDE/Cockpit closed). Fall back to the last snapshot we
         // captured while one was open — valid until its reset time passes.
         if let snapshot {
-            return snapshot
+            return snapshot   // the IDE being closed is normal, not a failed fetch
         }
 
-        let note = readAntigravityCockpitAccount() == nil
+        let hasAccount = readAntigravityCockpitAccount() != nil
+        let note = !hasAccount
             ? String(localized: "open Antigravity or Cockpit")
             : "antigravity auth failed"
         return unavailableService(name: "Antigravity", iconName: "antigravity", models: defaults, note: note)
+            .withFetchFailure(hasAccount ? .unavailable : nil)
     }
 
     /// Keep a live source's rows authoritative, filling only absent family/window pairs.

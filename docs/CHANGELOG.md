@@ -9,6 +9,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+### [Unreleased]
+
+Usage statistics now go to Google Analytics for Firebase instead of TelemetryDeck. Crash reports now go to Firebase Crashlytics instead of Sentry.
+
+One switch in the menu, "Usage and crash reports", turns both off. Before, crash reports could not be turned off.
+
+A low-quota warning no longer repeats when the provider sends the reset time late.
+
 ### [3.3] - 2026-12-03
 
 **Cards say what's wrong.** When a login has ended, the card says what to run in place of its numbers, and a click opens a Terminal window that runs that account's login. When Claude Code can still renew an expired token itself, the card says "Open Claude Code." instead. A spent card says which quota ran out (the five-hour, weekly or 30-day one) and shows in red how long until it refills and when. The widget shows the same.
@@ -806,6 +814,14 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenecektir.
 
 Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) standardına,
 sürümlendirme ise [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kurallarına uygundur.
+
+### [Unreleased]
+
+Kullanım istatistikleri artık TelemetryDeck yerine Google Analytics for Firebase'e gidiyor. Çökme raporları da Sentry yerine Firebase Crashlytics'e gidiyor.
+
+Menüdeki "Kullanım ve çökme raporları" ayarı ikisini birden kapatıyor. Önceden çökme raporları kapatılamıyordu.
+
+Sağlayıcı sıfırlanma zamanını geç bildirdiğinde düşük kota uyarısı artık tekrarlanmıyor.
 
 ### [3.3] - 2026-12-03
 

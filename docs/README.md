@@ -199,7 +199,7 @@ Mimir shows group-based quotas for **Antigravity**. Antigravity no longer manage
 | Data looks dimmed | The IDE/Cockpit closed; the last snapshot is being shown |
 | Quotas differ from expected | Antigravity uses group-pool logic; read by group, not per-model |
 
-> 🔒 **Privacy:** All reads are local / against authorized endpoints; your quotas and tokens stay on your machine and reach no Mimir server — there is none. Crash reports and anonymous, categorical telemetry are the only outbound extras. See [Privacy & Security](#privacy--security).
+> 🔒 **Privacy:** Mimir has no server of its own. Your tokens leave your Mac only in requests to the provider they belong to. Released builds send usage statistics and crash reports to Google Firebase; one switch in the menu turns both off. See [Privacy & Security](#privacy--security).
 
 ### Status line
 
@@ -219,7 +219,7 @@ The line starts with the selected model's name. Each window shows a 10-cell bar,
 
 Mimir is designed to be **privacy-first**. The core principle is simple:
 
-> **No personal data or API key ever leaves your machine to reach Mimir's servers** — because Mimir has no such servers.
+> **Mimir has no server of its own.** Your tokens and exact quota figures go only to the provider they belong to.
 
 #### What Mimir reads
 
@@ -230,26 +230,26 @@ Mimir reads only **local** sources:
 - The **Claude desktop app's** session cookie, decrypted with the same macOS Keychain key
   the app itself uses — this is what gives Claude's live reading.
 
-This is data your tools **already** create on your machine; Mimir only reads it.
+This is data your tools **already** create on your machine. Mimir reads it and keeps a copy of the Claude access token in its own Keychain entry; it changes your tools' settings only for the status line options you turn on.
 
 #### Where data goes
 
 Mimir only makes requests to each service's **own official endpoint**, with **that service's own token** (to fetch usage info):
 
-- Anthropic's OAuth usage endpoint for Claude
-- The ChatGPT usage API for Codex
-- Google Cloud Code authorized endpoints for Antigravity
+- Anthropic's OAuth endpoints and claude.ai (through the Claude desktop app's session) for Claude
+- ChatGPT's usage and reset credit endpoints for Codex
+- Google's Cloud Code and sign-in endpoints for Antigravity
 
-These requests are the same kind the tool itself would make. **Mimir inserts no server of its own**, and your quota figures and tokens are relayed to no one.
+These requests are the same kind the tool itself would make. **Mimir does not route them through a server of its own**, and your tokens and exact quota figures are never sent to anyone else. Sparkle reads `appcast.xml` from GitHub to look for updates.
 
-Two services do receive data, and neither gets anything about your usage:
+Released builds also send reports to two Google Firebase services. Both are on by default, and one switch in the menu, **Usage and crash reports**, turns both off.
 
-| Service | What it receives | Control |
-|---|---|---|
-| **Sentry** | Crash and error reports — technical app health only | Always on in released builds |
-| **TelemetryDeck** | Anonymous, categorical signals: which providers are in use (the provider name, never a value) and how many widgets are placed | Opt-out from the popover menu |
+| Service | What it receives |
+|---|---|
+| **Google Analytics for Firebase** | Fixed event names and values: app launches, the panel opening, settings and links you use, update checks and installs, which providers are set up (`claude`, `codex`, `antigravity`), how many widgets you have placed, failed quota reads by provider and reason, and each notification's type, window and quota range such as 6–10%. Each event carries the app version and the release channel. |
+| **Firebase Crashlytics** | Crash reports (where the app crashed, the app and macOS versions, the Mac model) and login item errors |
 
-No quota percentages, reset times, credit balances, account ids or tokens are ever sent to either. Development builds send nothing at all.
+Neither receives tokens, account IDs, e-mail addresses, exact quota percentages, reset times or credit balances. Google Analytics also collects the same basics it does for every app: a random ID for this install, the macOS version, the Mac model, the language and a rough location from the IP address. With the switch off, Mimir sends neither kind of report. Development builds send nothing at all.
 
 #### Token handling
 
@@ -259,7 +259,7 @@ No quota percentages, reset times, credit balances, account ids or tokens are ev
 
 #### Crash/diagnostic data
 
-To monitor app stability, crash/diagnostic reporting (Sentry) is included. It does **not** contain your usage quota or tokens; it is limited to data about the app's technical health.
+A crash report shows where Mimir crashed, so the bug can be fixed. Mimir adds no tokens, account details or quota values to it. A crash is reported the next time Mimir opens, and only if **Usage and crash reports** is on.
 
 #### Open source
 
@@ -476,7 +476,7 @@ Mimir, **Antigravity** için grup bazlı kotaları gösterir. Antigravity kotay�
 | Veri soluk görünüyor | IDE/Cockpit kapandı; son snapshot gösteriliyor |
 | Kotalar beklenenden farklı | Antigravity grup havuzu mantığı kullanır; per-model değil grup bazında okuyun |
 
-> 🔒 **Gizlilik:** Tüm okuma yereldir/yetkili uç noktalarladır; kotalarınız ve token'larınız makinenizden çıkıp bir Mimir sunucusuna gitmez — çünkü yoktur. Dışarı giden tek ek, çökme raporları ve anonim telemetridir. Bkz. [Gizlilik ve Güvenlik](#gizlilik-ve-güvenlik).
+> 🔒 **Gizlilik:** Mimir'in kendi sunucusu yok. Token'larınız Mac'inizden yalnızca ait oldukları sağlayıcıya yapılan isteklerle çıkar. Yayınlanan sürümler kullanım istatistiklerini ve çökme raporlarını Google Firebase'e gönderir; menüdeki tek ayar ikisini de kapatır. Bkz. [Gizlilik ve Güvenlik](#gizlilik-ve-güvenlik).
 
 ### Durum satırı
 
@@ -496,7 +496,7 @@ Satır seçili modelin adıyla başlar. Her pencerede 10 hücrelik bir çubuk, *
 
 Mimir, **gizlilik odaklı** tasarlanmıştır. Temel ilke basittir:
 
-> **Hiçbir kişisel veri veya API anahtarı, makinenizden çıkıp Mimir'in sunucularına gitmez** — çünkü Mimir'in böyle bir sunucusu yoktur.
+> **Mimir'in kendi sunucusu yoktur.** Token'larınız ve kesin kota değerleriniz, ait oldukları sağlayıcıdan başka kimseye gitmez.
 
 #### Mimir ne okur?
 
@@ -507,26 +507,26 @@ Mimir yalnızca **yerel** kaynakları okur:
 - **Claude masaüstü uygulamasının** oturum çerezi; uygulamanın kendi kullandığı macOS
   Keychain anahtarıyla çözülür — Claude'un canlı okumasını sağlayan kaynak budur.
 
-Bu veriler, kullandığınız araçların makinenizde **zaten** oluşturduğu verilerdir; Mimir bunları sadece okur.
+Bu veriler, kullandığınız araçların makinenizde **zaten** oluşturduğu verilerdir. Mimir bunları okur ve Claude erişim token'ının bir kopyasını kendi Keychain kaydında tutar. Araçlarınızın ayarlarını yalnızca sizin açtığınız durum satırı seçenekleri için değiştirir.
 
 #### Veri nereye gider?
 
 Mimir yalnızca, ilgili servisin **kendi resmî uç noktasına**, **o servisin kendi token'ıyla** istek atar (kullanım bilgisini almak için):
 
-- Claude için Anthropic'in OAuth kullanım uç noktası
-- Codex için ChatGPT kullanım API'si
-- Antigravity için Google Cloud Code yetkili uç noktaları
+- Claude için Anthropic'in OAuth uç noktaları ve Claude masaüstü uygulamasının oturumuyla claude.ai
+- Codex için ChatGPT'nin kullanım ve sıfırlama kredisi uç noktaları
+- Antigravity için Google'ın Cloud Code ve oturum açma uç noktaları
 
-Bu istekler, aracın kendisinin yapacağı isteklerle aynı niteliktedir. **Mimir araya kendi sunucusunu sokmaz**; kota bilgileriniz ve token'larınız hiç kimseye iletilmez.
+Bu istekler, aracın kendisinin yapacağı isteklerle aynı niteliktedir. **Mimir araya kendi sunucusunu sokmaz**; token'larınız ve kesin kota değerleriniz hiç kimseye iletilmez. Sparkle, güncelleme olup olmadığını GitHub'daki `appcast.xml` dosyasından okur.
 
-İki servis veri alır, ikisi de kullanımınıza dair hiçbir şey görmez:
+Yayınlanan sürümler ayrıca iki Google Firebase hizmetine rapor gönderir. İkisi de varsayılan olarak açıktır; menüdeki **Kullanım ve çökme raporları** ayarı ikisini birden kapatır.
 
-| Servis | Ne alır | Denetim |
-|---|---|---|
-| **Sentry** | Çökme ve hata raporları — yalnızca uygulamanın teknik sağlığı | Yayınlanan sürümlerde her zaman açık |
-| **TelemetryDeck** | Anonim, kategorik sinyaller: hangi sağlayıcıların kullanıldığı (yalnızca sağlayıcının adı, hiçbir değer değil) ve kaç widget eklendiği | Popover menüsünden kapatılabilir |
+| Servis | Aldığı veriler |
+|---|---|
+| **Google Analytics for Firebase** | Sabit olay adları ve değerleri: uygulamanın açılması, panelin açılması, kullanılan ayarlar ve bağlantılar, güncelleme denetimi ve kurulumu, hangi sağlayıcıların kurulu olduğu (`claude`, `codex`, `antigravity`), kaç widget eklendiği, sağlayıcıya ve nedene göre başarısız kota okumaları, her bildirimin türü, kota penceresi ve %6–10 gibi bir kota aralığı. Her olayda uygulama sürümü ve sürüm kanalı da bulunur. |
+| **Firebase Crashlytics** | Çökme raporları (uygulamanın nerede çöktüğü, uygulama ve macOS sürümü, Mac modeli) ve giriş öğesi hataları |
 
-İkisine de kota yüzdesi, sıfırlanma zamanı, kredi bakiyesi, hesap kimliği veya token gönderilmez. Geliştirme sürümleri hiçbir şey göndermez.
+İkisine de token, hesap kimliği, e-posta adresi, kesin kota yüzdesi, sıfırlanma zamanı veya kredi bakiyesi gitmez. Google Analytics her uygulamada topladığı verileri burada da toplar: bu kuruluma ait rastgele bir kimlik, macOS sürümü, Mac modeli, dil ve IP adresinden belirlenen yaklaşık konum. Ayar kapalıyken Mimir ikisine de bir şey göndermez. Geliştirme sürümleri hiçbir şey göndermez.
 
 #### Token yönetimi
 
@@ -536,7 +536,7 @@ Bu istekler, aracın kendisinin yapacağı isteklerle aynı niteliktedir. **Mimi
 
 #### Hata/teşhis verisi
 
-Uygulamanın kararlılığını izlemek için çökme/teşhis raporlaması (Sentry) bulunur. Bu, kullanım kotanızı veya token'larınızı **içermez**; uygulamanın teknik sağlığına ilişkin verilerle sınırlıdır.
+Çökme raporu, hatanın düzeltilebilmesi için Mimir'in nerede çöktüğünü gösterir. Mimir rapora token, hesap bilgisi veya kota değeri eklemez. Çökme, Mimir'in bir sonraki açılışında bildirilir; bunun için **Kullanım ve çökme raporları** ayarının açık olması gerekir.
 
 #### Açık kaynak
 

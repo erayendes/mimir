@@ -31,8 +31,10 @@ Please include:
 #### Scope
 
 The app runs on your machine and has no backend of its own, but it is not offline: it
-calls each provider's own usage endpoint with that provider's own token, and sends crash
-and anonymous usage telemetry. See [Privacy & Security](../docs/README.md#privacy--security) for the full
+calls each provider's own usage endpoints with that provider's token. Released builds also
+send usage statistics to Google Analytics for Firebase and crash reports to Firebase
+Crashlytics; one switch in the menu turns both off. Neither gets tokens, account details or
+exact quota values. See [Privacy & Security](../docs/README.md#privacy--security) for the full
 list. Security concerns typically relate to:
 
 - Local file access (`~/.claude`, `~/.codex`, etc.)
@@ -70,10 +72,10 @@ Bildiriminizde şunları belirtin:
 
 #### Kapsam
 
-Mimir macOS'ta yerel çalışır ve **kendi arka uç sunucusu yoktur** — kotalarınız ve token'larınız bize ait bir sunucuya gitmez. Ağ trafiği üç grupla sınırlıdır:
+Mimir macOS'ta yerel olarak çalışır ve **kendi sunucusu yoktur**. Token'larınız yalnızca ait oldukları sağlayıcıya gider. Ağ trafiği üç grupla sınırlıdır:
 
 1. **Sağlayıcıların kendi kota uç noktaları**, o sağlayıcının kendi token'ıyla — Anthropic, OpenAI, Google. Aracın kendisinin yapacağı isteklerle aynı nitelikte.
-2. **Çökme raporları** (Sentry, yayınlanan sürümlerde açık) ve **anonim kategorik kullanım sinyalleri** (TelemetryDeck, popover menüsünden kapatılabilir). İkisi de kota değeri, token veya hesap bilgisi taşımaz.
+2. **Google Analytics for Firebase** kullanım istatistiklerini, **Firebase Crashlytics** çökme raporlarını alır. Yayınlanan sürümlerde ikisi de açıktır ve menüdeki tek ayarla kapanır. İkisine de token, hesap bilgisi ya da kesin kota değeri gitmez.
 3. **Sparkle güncelleme akışı** (`appcast.xml`).
 
 Tam döküm: [Gizlilik ve Güvenlik](../docs/README.md#gizlilik-ve-güvenlik).

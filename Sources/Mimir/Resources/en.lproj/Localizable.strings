@@ -84,7 +84,7 @@
 "widget.config.description" = "Choose which model the widget shows.";
 
 /* Status menu */
-"Send anonymous statistics" = "Send anonymous statistics";
+"Usage and crash reports" = "Usage and crash reports";
 "Quit Mimir" = "Quit Mimir";
 
 /* Prompt-free Claude hook */
@@ -119,7 +119,7 @@
 "Mimir opens when you sign in." = "Mimir opens when you sign in.";
 "When a quota is about to run out." = "When a quota is about to run out.";
 "Reads Claude Code without a keychain prompt." = "Reads Claude Code without a keychain prompt.";
-"Usage counts only, never your data." = "Usage counts only, never your data.";
+"Sent to Google Firebase without account details." = "Sent to Google Firebase without account details.";
 "Version" = "Version";
 "Support Mimir" = "Support Mimir";
 "Join the beta" = "Join the beta";

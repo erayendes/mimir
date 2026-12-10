@@ -140,7 +140,7 @@ extension LiveUsageDataSource {
         do {
             let (data, response) = try await URLSession.shared.data(for: req)
             guard let http = response as? HTTPURLResponse else {
-                return claudeFailure(note: "claude no http response")
+                return claudeFailure(note: "claude no http response", failure: .network)
             }
             guard 200 ... 299 ~= http.statusCode else {
                 // A rejected token is likely stale (rotated out by Claude Code); drop both caches so
@@ -153,11 +153,16 @@ extension LiveUsageDataSource {
                 }
                 // Back off on rate limiting so we stop pounding a 429ing endpoint.
                 let cooldown: TimeInterval? = http.statusCode == 429 ? (retryAfterSeconds(http) ?? 15 * 60) : nil
-                return claudeFailure(note: "claude http \(http.statusCode)").withCooldownHint(cooldown)
+                let failure: QuotaFetchFailure = switch http.statusCode {
+                case 401, 403: .loginRequired
+                case 429: .rateLimited
+                default: .network
+                }
+                return claudeFailure(note: "claude http \(http.statusCode)", failure: failure).withCooldownHint(cooldown)
             }
             guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                   Self.claudeHasQuota(root) else {
-                return claudeFailure(note: "claude response parse fail")
+                return claudeFailure(note: "claude response parse fail", failure: .invalidResponse)
             }
             let cachedRoot = writeClaudeUsageCache(data) ?? root
             if Self.claudeAccount(configFile: MimirStatusLineHook.claudeConfigFile)?.plan == nil {
@@ -167,7 +172,7 @@ extension LiveUsageDataSource {
             saveSnapshot(status)
             return status.withCooldownHint(0)   // live success → clear any cooldown
         } catch {
-            return claudeFailure(note: "claude request failed")
+            return claudeFailure(note: "claude request failed", failure: .network)
         }
     }
 
@@ -175,7 +180,7 @@ extension LiveUsageDataSource {
     /// 24h usage cache, else the persisted snapshot (dimmed when its windows have reset), else
     /// the hidden unavailable card (only when nothing was ever cached).
     private func claudeFailure(note: String, staleNote: String = String(localized: "out of date"),
-                               expired: Bool = false) -> ServiceStatus {
+                               expired: Bool = false, failure: QuotaFetchFailure? = nil) -> ServiceStatus {
         // Prompt-free statusLine hook first — the live session/weekly numbers Claude Code itself
         // renders, available without a token, so a background tick whose Mimir token cache expired (or
         // any live-fetch failure) stays fresh instead of showing the Claude Code prompt. Fresher
@@ -189,7 +194,18 @@ extension LiveUsageDataSource {
         let card = claudeLastKnown(note: note, staleNote: staleNote)
         // An expired login can't refresh these numbers until Claude Code renews it: grey, however
         // much of the windows is still left.
-        return expired && card.isAvailable ? card.markedNeedsLogin(staleNote) : card
+        let result = expired && card.isAvailable ? card.markedNeedsLogin(staleNote) : card
+        let known = Self.claudeAccount(configFile: MimirStatusLineHook.claudeConfigFile) != nil
+        let reason = Self.claudeFailureReason(failure, known: known,
+                                              loginRequired: expired || card.isAvailable || card.isStale)
+        return result.withFetchFailure(reason)
+    }
+
+    /// Without a token only a Claude known on this Mac fails (never installed → nil); a user-initiated and a
+    /// background refresh get the same answer, or opening the popover would reset the report throttle.
+    static func claudeFailureReason(_ failure: QuotaFetchFailure?, known: Bool,
+                                    loginRequired: Bool) -> QuotaFetchFailure? {
+        failure ?? (loginRequired ? .loginRequired : known ? .unavailable : nil)
     }
 
     private func claudeLastKnown(note: String, staleNote: String) -> ServiceStatus {
@@ -644,8 +660,9 @@ extension LiveUsageDataSource {
         let note = expired ? expiredNote : String(localized: "out of date")
         let snapshot = loadSnapshot(for: name, iconName: "claude", staleNote: note)
         // An expired login can't refresh these numbers: grey until Claude Code renews it.
-        return (expired ? snapshot?.markedNeedsLogin(note) : snapshot)
+        let result = (expired ? snapshot?.markedNeedsLogin(note) : snapshot)
             ?? unavailableService(name: name, iconName: "claude", models: [])
+        return result.withFetchFailure(expired ? .loginRequired : .unavailable)
     }
 
     static func claudePlanKey(_ org: String) -> String { "claude.plan.\(org)" }

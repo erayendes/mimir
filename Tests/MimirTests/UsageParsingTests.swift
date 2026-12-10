@@ -409,6 +409,30 @@ final class UsageParsingTests: XCTestCase {
         XCTAssertFalse(lowAlertIsDue(lastWarnedReset: 0, resetStamp: 0, now: now))             // no reset reported
     }
 
+    func testLowAlertDoesNotRepeatWhenMissingWeeklyResetBecomesKnown() {
+        let now = 1_000_000.0
+        let end = now + 7 * 86_400
+        XCTAssertTrue(lowAlertIsDue(lastWarnedReset: nil, resetStamp: 0, now: now))
+        XCTAssertFalse(lowAlertIsDue(lastWarnedReset: 0, resetStamp: end, now: now + 60))
+        XCTAssertFalse(lowAlertIsDue(lastWarnedReset: end, resetStamp: end, now: now + 120))
+        XCTAssertTrue(lowAlertIsDue(lastWarnedReset: end, resetStamp: end + 7 * 86_400, now: end + 60))
+    }
+
+    /// A warning stored as 0 (no reset known) is adopted by the reset that later appears only while
+    /// the quota is still low; once it has recovered, the stale 0 is dropped so the next low spell warns.
+    func testNoResetWarningIsAdoptedOnlyWhileStillLow() {
+        let now = 1_000_000.0
+        let end = now + 7 * 86_400
+        XCTAssertEqual(lowWarnedResetOnceKnown(lastWarnedReset: 0, resetStamp: end, isLow: true, now: now), end)
+        XCTAssertNil(lowWarnedResetOnceKnown(lastWarnedReset: 0, resetStamp: end, isLow: false, now: now))
+        XCTAssertTrue(lowAlertIsDue(lastWarnedReset: nil, resetStamp: end, now: now + 60))  // next low spell warns
+        // Nothing else changes: no reset yet, a reset already past, or a real stored reset.
+        XCTAssertEqual(lowWarnedResetOnceKnown(lastWarnedReset: 0, resetStamp: 0, isLow: false, now: now), 0)
+        XCTAssertEqual(lowWarnedResetOnceKnown(lastWarnedReset: 0, resetStamp: now - 60, isLow: true, now: now), 0)
+        XCTAssertEqual(lowWarnedResetOnceKnown(lastWarnedReset: end, resetStamp: end + 60, isLow: false, now: now), end)
+        XCTAssertNil(lowWarnedResetOnceKnown(lastWarnedReset: nil, resetStamp: end, isLow: true, now: now))
+    }
+
     /// The low-quota threshold scales with the window: a flat 10% warns on day three of a 30-day
     /// ChatGPT Go quota. Anything at or under a week keeps the base, and the floor stops the scaling
     /// from tightening past a usable warning.

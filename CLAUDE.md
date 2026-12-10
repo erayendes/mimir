@@ -11,7 +11,7 @@ macOS menu bar app — Claude Code, Codex ve Antigravity için quota takibi.
 
 Ayrı bir dev uygulaması yok: yerel build makinedeki Mimir'in yerine kurulur (aynı bundle id,
 widget dahil). Sürümü release dalınınkidir (yoksa son tag); Info.plist'teki `MimirLocalBuild`
-Sentry/TelemetryDeck'i susturur. Build numarası son yayınlanan tag'inkidir (+ zaman damgası), yani
+Google Analytics for Firebase ve Crashlytics’i susturur. Build numarası son yayınlanan tag'inkidir (+ zaman damgası), yani
 sıradaki beta/stable çıkınca Sparkle yerel build'i o notarize sürümle değiştirir.
 
 ## Release (CI üzerinden)
@@ -39,11 +39,13 @@ Beta: sürüm `X.Y-beta.N` (tag `vX.Y-beta.N`, dal `release/X.Y-beta.N`) — bet
 - README/docs değişikliği hemen görünsün diye main'e de cherry-pick edilir.
 
 CI şunları yapar: build → Developer ID imzala → **notarize + staple** → dSYM'i
-Sentry'ye yükle → `Mimir.zip` paketle → Sparkle `edSignature` üret → `appcast.xml`'i
+Crashlytics’e yükle → `Mimir.zip` paketle → Sparkle `edSignature` üret → `appcast.xml`'i
 main'e commit'le → GitHub release oluştur. Artifact notarized'dır (Gatekeeper geçer).
 
 Gerekli secret'lar: `DEVELOPER_ID_CERT(_PASSWORD)`, `NOTARIZATION_API_*`,
-`SPARKLE_PRIVATE_KEY` (base64 ed25519), `SENTRY_AUTH_TOKEN`.
+`SPARKLE_PRIVATE_KEY` (base64 ed25519), `GOOGLE_SERVICE_INFO_PLIST_BASE64` (Mimir için Firebase plist dosyasının base64 içeriği).
+CI bu dosyayı `signing/GoogleService-Info.plist` yoluna yazar. Yerel paketleyici dosya varsa
+uygulamanın kaynaklarına ekler. Olay sözlüğü [dev/ANALYTICS.md](dev/ANALYTICS.md) dosyasındadır.
 
 ### Yerel build
 

@@ -43,7 +43,7 @@ cd "$ROOT_DIR"
 echo "▶ Releasing Mimir v$VERSION (build $BUILD_NUMBER)"
 echo ""
 
-# ── 1. Build (release, with debug info for Sentry symbolication)
+# ── 1. Build (release, with debug info for Crashlytics symbolication)
 echo "── Building..."
 pkill -x "$APP_NAME" >/dev/null 2>&1 || true
 swift build -c release -Xswiftc -g
@@ -64,6 +64,17 @@ cp -R "$ROOT_DIR/Sources/Mimir/Resources/en.lproj"   "$APP_CONTENTS/Resources/" 
 cp -R "$ROOT_DIR/Sources/Mimir/Resources/tr.lproj"   "$APP_CONTENTS/Resources/" 2>/dev/null || true
 cp "$ROOT_DIR/Sources/Mimir/Resources/AppIcon.png"   "$APP_CONTENTS/Resources/" 2>/dev/null || true
 cp "$ROOT_DIR/Sources/Mimir/Resources/MenuIcon.png"  "$APP_CONTENTS/Resources/" 2>/dev/null || true
+
+GSP="$ROOT_DIR/signing/GoogleService-Info.plist"
+if [ -f "$GSP" ]; then
+  cp "$GSP" "$APP_CONTENTS/Resources/"
+fi
+# SwiftPM emits dependency resource bundles (including SDK privacy manifests) beside the binary.
+for resources in "$BUILD_DIR"/*.bundle; do
+  [ -d "$resources" ] || continue
+  [ "${resources##*/}" != "Mimir_Mimir.bundle" ] || continue
+  ditto "$resources" "$APP_CONTENTS/Resources/${resources##*/}"
+done
 
 cat > "$APP_CONTENTS/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -106,6 +117,18 @@ cat > "$APP_CONTENTS/Info.plist" <<PLIST
   <string>$MIN_SYSTEM_VERSION</string>
   <key>LSUIElement</key>
   <string>1</string>
+  <key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
+  <false/>
+  <key>FirebaseCrashlyticsCollectionEnabled</key>
+  <false/>
+  <key>GOOGLE_ANALYTICS_IDFA_COLLECTION_ENABLED</key>
+  <false/>
+  <key>GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED</key>
+  <false/>
+  <key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS</key>
+  <false/>
+  <key>FirebaseAutomaticScreenReportingEnabled</key>
+  <false/>
   <key>NSPrincipalClass</key>
   <string>NSApplication</string>
   <key>SUFeedURL</key>
@@ -182,10 +205,15 @@ rm -rf "$APP_BUNDLE"
 ditto --norsrc "$TMP_BUNDLE" "$APP_BUNDLE"
 rm -rf "$TMP_BUNDLE"
 
-# ── 6. dSYM (for Sentry)
+# ── 6. dSYM (for Crashlytics)
 echo "── Extracting dSYM..."
 rm -rf "$DIST_DIR/$APP_NAME.app.dSYM"
 dsymutil "$BUILD_DIR/$APP_NAME" -o "$DIST_DIR/$APP_NAME.app.dSYM"
+
+if [ -f "$GSP" ]; then
+  "$ROOT_DIR/.build/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols" \
+    -gsp "$GSP" -p mac "$DIST_DIR/$APP_NAME.app.dSYM"
+fi
 
 # ── 7. Zip from /tmp to avoid iCloud xattr contamination
 echo "── Zipping..."

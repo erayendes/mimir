@@ -13,6 +13,7 @@ docs/superpowers/
 
 # Signing material — never commit
 docs/credentials/
+/signing/GoogleService-Info.plist
 *.p12
 *.key
 *.cer

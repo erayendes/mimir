@@ -1,7 +1,6 @@
 import AppKit
 import Combine
 import MimirShared
-import Sentry
 import ServiceManagement
 import Sparkle
 import SwiftUI
@@ -22,7 +21,7 @@ final class PlainVersionDisplay: NSObject, SPUStandardUserDriverDelegate, SUVers
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, UNUserNotificationCenterDelegate {
     /// Sparkle holds its user-driver delegate weakly.
     private let plainVersions = PlainVersionDisplay()
     private let store = UsageStore()
@@ -60,8 +59,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     // Per-window notification state lives in UserDefaults (see `notifState`), keyed
     // "<service>-5h" / "<service>-weekly" — a relaunch must not re-fire an alert already sent.
     private var iconSource: NSImage?
-    private var refreshCount = 0              // refreshes seen this session (for the provider signal)
-    private var sentProviderSignal = false   // provider.active is emitted once per session
 
     /// Handle `mimir://open?app=<provider>` — the deep link the data-unavailable widget/banner taps
     /// into. The widget extension is sandboxed and can't launch another app, so it hands the URL to
@@ -99,48 +96,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             return
         }
         #endif
-        // Local builds must not report to the production Sentry project — their
-        // crashes/hangs are just local development noise (MIMIR-7).
-        if !Telemetry.isDevBuild {
-            SentrySDK.start { options in
-                options.dsn = "https://66d3b6b50b79ba45dc89e86329579302@o4511381595291648.ingest.us.sentry.io/4511537599086592"
-                #if DEBUG
-                options.debug = true
-                #else
-                options.debug = false
-                #endif
-                options.sendDefaultPii = false
-                options.tracesSampleRate = 0.1
-                // SentryBreadcrumbTracker swizzles AppKit from a background queue, which
-                // trips macOS 26's strict main-thread assertions (MIMIR-2). We only use
-                // manual breadcrumbs, so the automatic tracker is safe to disable.
-                options.enableAutoBreadcrumbTracking = false
-                // App-hang detection can't distinguish a modal dialog waiting for input
-                // (Sparkle's update sheet, the launch-at-login prompt) from a real freeze,
-                // so it fires false positives whenever a modal is open (MIMIR-4/5/6/7).
-                // Crash and error reporting stay on.
-                options.enableAppHangTracking = false
-                // We poll third-party usage APIs (chatgpt.com, claude.ai) every minute;
-                // their transient 5xx are expected and handled by the next poll's retry.
-                // Sentry's auto HTTP-failure capture turned every one into an error
-                // (MIMIR-3: 885 events of a 503 from chatgpt.com/backend-api/wham/usage).
-                options.enableCaptureFailedRequests = false
-            }
-        }
-
-        relaunchWidgetExtensionIfUpdated()
-
-        // Anonymous, opt-out usage telemetry (no-op for dev builds / opted-out users). The
-        // widget-usage snapshot is read here since WidgetCenter is local and immediate.
         Telemetry.start()
-        WidgetCenter.shared.getCurrentConfigurations { result in
-            let families = (try? result.get())?.map { "\($0.family)" } ?? []
-            // getCurrentConfigurations' completion runs on an arbitrary queue; hop to main so the
-            // telemetry state (started flag) is only ever touched there.
-            DispatchQueue.main.async {
-                Telemetry.signal("widget.installed", parameters: Telemetry.widgetParameters(families: families))
-            }
-        }
+        reportInstalledUpdate()
+        refreshTelemetryProperties()
+        UNUserNotificationCenter.current().delegate = self
+        relaunchWidgetExtensionIfUpdated()
 
         updaterController = SPUStandardUpdaterController(
             startingUpdater: true,
@@ -181,7 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
                     self.resizePanel(toHeight: min(max(height, 80), ceiling))
                 },
                 checkForUpdates: { [weak self] in
-                    self?.updaterController?.checkForUpdates(nil)
+                    self?.menuCheckForUpdates()
                 },
                 settings: PopoverSettings(
                     version: (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "dev",
@@ -195,7 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
                     toggleTelemetry: { [weak self] in self?.toggleTelemetry() },
                     betaChannel: { Self.betaChannelEnabled },
                     toggleBetaChannel: { [weak self] in self?.toggleBetaChannel() },
-                    checkForUpdates: { [weak self] in self?.updaterController?.checkForUpdates(nil) },
+                    checkForUpdates: { [weak self] in self?.menuCheckForUpdates() },
                     openIssues: { [weak self] in self?.openIssues() },
                     openSupport: { [weak self] in self?.openSupport() },
                     quit: { NSApp.terminate(nil) }
@@ -214,22 +174,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         statusItem = item
 
-        Telemetry.signal("app.launched")
+        Telemetry.signal("app_launched")
 
         poll()
         store.$services
             .receive(on: RunLoop.main)
             .sink { [weak self] services in
-                let crumb = Breadcrumb()
-                crumb.category = "services.refresh"
-                crumb.message = services
-                    .map { "\($0.name): \($0.isAvailable ? "ok" : "unavailable")" }
-                    .joined(separator: ", ")
-                crumb.level = services.contains(where: { !$0.isAvailable }) ? .warning : .info
-                SentrySDK.addBreadcrumb(crumb)
                 self?.refreshStatusTitle()
                 WidgetBridge.update(services)
-                self?.noteRefreshForTelemetry(services)
             }
             .store(in: &cancellables)
         nextExpectedFire = Date().addingTimeInterval(Self.pollInterval)
@@ -342,19 +294,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
                 NSApp.activate(ignoringOtherApps: true)
                 alert.runModal()
             }
-            let crumb = Breadcrumb(level: .warning, category: "launch-at-login")
-            crumb.message = "\(enabled ? "register" : "unregister") failed: \(error.localizedDescription)"
-            SentrySDK.addBreadcrumb(crumb)
-            SentrySDK.capture(error: error)
+            Telemetry.recordLoginItemFailure(registering: enabled)
+            return
         }
+        let active = SMAppService.mainApp.status == .enabled
+        Telemetry.setUserProperty(active ? "1" : "0", forName: "launch_at_login")
+        Telemetry.signal("settings_changed", parameters: ["setting": "launch_at_login"])
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         timer?.invalidate()
         stopPopoverDismissMonitors()
-        // Keep this strictly below Sentry's 2000 ms app-hang threshold: flushing on the
-        // main thread at quit otherwise trips its own AppHang detector (MIMIR-4).
-        SentrySDK.flush(timeout: 1)
     }
 
     /// The settings menu. One definition, two ways in: the gear in the popover header and a right
@@ -379,7 +329,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
                on: MimirStatusLineHook.isWired())
         // Kept in the menu although it wasn't in the brief: it is the only way to opt out of
         // telemetry, and a privacy control the user can't reach is not a privacy control.
-        toggle(String(localized: "Send anonymous statistics"), #selector(toggleTelemetry),
+        toggle(String(localized: "Usage and crash reports"), #selector(toggleTelemetry),
                on: Telemetry.enabled)
 
         menu.addItem(.separator())
@@ -416,12 +366,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     }
 
     @objc func openIssues() {
-        Telemetry.signal("link.tapped", parameters: ["target": "issues"])
+        Telemetry.signal("link_tapped", parameters: ["target": "issues"])
         NSWorkspace.shared.open(URL(string: "https://github.com/erayendes/mimir/issues/new?template=bug_report.yml")!)
     }
 
     @objc func openSupport() {
-        Telemetry.signal("link.tapped", parameters: ["target": "support"])
+        Telemetry.signal("link_tapped", parameters: ["target": "support"])
         NSWorkspace.shared.open(URL(string: "https://buymeacoffee.com/erayendes")!)
     }
 
@@ -441,6 +391,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         Self.betaChannelEnabled ? ["beta"] : []
     }
 
+    private static let pendingUpdateKey = "telemetry.pendingSparkleUpdate"
+
+    func updater(_ updater: SPUUpdater, willInstallUpdate item: SUAppcastItem) {
+        rememberUpdate(item)
+    }
+
+    func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
+                 immediateInstallationBlock: @escaping () -> Void) -> Bool {
+        rememberUpdate(item)
+        return false // Sparkle retains control of the installation.
+    }
+
+    private func rememberUpdate(_ item: SUAppcastItem) {
+        guard Telemetry.collecting else { return }
+        UserDefaults.standard.set(["from": Telemetry.appVersion, "build": item.versionString],
+                                  forKey: Self.pendingUpdateKey)
+    }
+
+    private func reportInstalledUpdate() {
+        let defaults = UserDefaults.standard
+        guard let pending = defaults.dictionary(forKey: Self.pendingUpdateKey) as? [String: String] else { return }
+        defaults.removeObject(forKey: Self.pendingUpdateKey)
+        guard let from = pending["from"], let build = pending["build"],
+              build == Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String else { return }
+        Telemetry.signal("update_installed", parameters: ["from": from, "to": Telemetry.appVersion])
+    }
+
     /// Off unless the user opted in; the key only ever records joining.
     private static let betaChannelKey = "betaChannelEnabled"
     static var betaChannelEnabled: Bool {
@@ -450,7 +427,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     @objc func toggleBetaChannel() {
         let joining = !Self.betaChannelEnabled
         UserDefaults.standard.set(joining, forKey: Self.betaChannelKey)
-        Telemetry.signal("beta.channel", parameters: ["joined": joining ? "1" : "0"])
+        Telemetry.updateReleaseChannel()
+        Telemetry.signal("settings_changed", parameters: ["setting": "beta_channel"])
+        Telemetry.signal("beta_channel", parameters: ["joined": joining ? "1" : "0"])
         // Joining is a request for the beta, so go and look for it now rather than at the next tick.
         if joining { updaterController?.checkForUpdates(nil) }
     }
@@ -468,6 +447,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     @objc func toggleNotifications() {
         let turningOn = !Self.notificationsEnabled
         UserDefaults.standard.set(turningOn, forKey: Self.notificationsKey)
+        Telemetry.signal("settings_changed", parameters: ["setting": "notifications"])
         guard turningOn else { return }
 
         UNUserNotificationCenter.current().getNotificationSettings { @Sendable settings in
@@ -496,7 +476,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
 
     @objc func toggleTelemetry() {
         Telemetry.setEnabled(!Telemetry.enabled)
-        if Telemetry.enabled { Telemetry.signal("telemetry.enabled") }
+        if Telemetry.enabled {
+            refreshTelemetryProperties()
+            Telemetry.signal("telemetry_enabled")
+            Telemetry.signal("settings_changed", parameters: ["setting": "telemetry"])
+        } else {
+            UserDefaults.standard.removeObject(forKey: Self.pendingUpdateKey)
+        }
     }
 
     /// Toggle the prompt-free Claude statusLine hook. Enabling chains any existing statusLine and
@@ -523,12 +509,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             NSApp.activate(ignoringOtherApps: true)
             alert.runModal()
         case .enabled, .chained, .alreadyOn:
-            Telemetry.signal("claudeHook.enabled")
+            noteHookChange(on: true)
             store.refresh(userInitiated: true)
         case .disabled:
-            Telemetry.signal("claudeHook.disabled")
+            noteHookChange(on: false)
             store.refresh()
         }
+    }
+
+    private func noteHookChange(on: Bool) {
+        let value = on ? "1" : "0"
+        Telemetry.setUserProperty(value, forName: "claude_hook")
+        Telemetry.signal("claude_hook_changed", parameters: ["on": value])
+        Telemetry.signal("settings_changed", parameters: ["setting": "claude_hook"])
     }
 
     /// Ask legacy installs after startup, waiting for any other launch prompt to finish.
@@ -543,11 +536,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             if MimirStatusLineHook.needsDisplayChoice() {
                 let mode = self.statusLineDisplayMode(title: String(localized: "Claude Code already has a status line."))
                 MimirStatusLineHook.setDisplayMode(mode)
+                Telemetry.signal("settings_changed", parameters: ["setting": "claude_status_line"])
             }
             let agy = AntigravityStatusLineHook()
             if MimirStatusLineHook.isWired(), agy.needsDisplayChoice {
                 let mode = self.statusLineDisplayMode(title: String(localized: "Antigravity's agy already has a status line."))
                 agy.setDisplayMode(mode)
+                Telemetry.signal("settings_changed", parameters: ["setting": "antigravity_status_line"])
             }
         }
     }
@@ -569,19 +564,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
 
     @objc private func menuCheckForUpdates() {
         updaterController?.checkForUpdates(nil)
-        Telemetry.signal("update.checkRequested")
+        Telemetry.signal("update_check_requested")
     }
 
-    /// Emit the provider-usage signal once per session, on the 3rd refresh — Antigravity is only
-    /// visible while its IDE runs, so sampling at launch would undercount it. ~3 min (60s × 3) in,
-    /// the picture has usually settled; if not, it's caught next session.
-    private func noteRefreshForTelemetry(_ services: [ServiceStatus]) {
-        guard !sentProviderSignal else { return }
-        refreshCount += 1
-        guard refreshCount >= 3 else { return }
-        sentProviderSignal = true
-        for name in Telemetry.activeProviderNames(from: services) {
-            Telemetry.signal("provider.active", parameters: ["service": name])
+    private func refreshTelemetryProperties() {
+        guard Telemetry.collecting else { return }
+        Telemetry.setUserProperty(MimirStatusLineHook.isWired() ? "1" : "0", forName: "claude_hook")
+        Telemetry.setUserProperty(SMAppService.mainApp.status == .enabled ? "1" : "0", forName: "launch_at_login")
+        WidgetCenter.shared.getCurrentConfigurations { result in
+            guard case .success(let configurations) = result else { return }
+            let counts = Telemetry.widgetParameters(families: configurations.map { "\($0.family)" })
+            DispatchQueue.main.async {
+                for (name, value) in counts { Telemetry.setUserProperty(value, forName: name) }
+            }
         }
     }
 
@@ -610,7 +605,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     /// can prompt); the 60s background timer and the launch refresh stay prompt-free. Shared by the
     /// menu-bar click and the stale-widget deep link.
     private func openPanelUserInitiated() {
-        Telemetry.signal("popover.opened")
+        Telemetry.signal("popover_opened")
         store.refresh(userInitiated: true)
         refreshStatusTitle()
         showPanel()
@@ -782,16 +777,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
                     guard let window = row.window else { continue }
                     // "Claude (AGY)" so it isn't read as Claude Code.
                     let title = row.name == "Claude" ? "Claude (AGY)" : row.name
-                    evaluateWindow(name: "Antigravity \(row.name)", title: title, account: service.account?.email,
+                    evaluateWindow(name: "Antigravity \(row.name)", service: service.iconName, title: title, account: service.account?.email,
                                    window: window == .session ? .fiveHour : .weekly,
                                    percent: row.remainingPercent, resetAt: row.resetAt)
                 }
                 continue
             }
-            evaluateWindow(name: service.name, title: service.providerTitle, account: service.account?.email,
+            evaluateWindow(name: service.name, service: service.iconName, title: service.providerTitle, account: service.account?.email,
                            window: .fiveHour,
                            percent: service.sessionRemainingPercent, resetAt: service.sessionResetAt)
-            evaluateWindow(name: service.name, title: service.providerTitle, account: service.account?.email,
+            evaluateWindow(name: service.name, service: service.iconName, title: service.providerTitle, account: service.account?.email,
                            window: .weekly,
                            percent: service.weeklyRemainingPercent, resetAt: service.weeklyResetAt,
                            windowSeconds: service.weeklyWindowSeconds)
@@ -820,6 +815,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
 
             sendNotification(
                 identifier: "\(service.name)-resetcredit-\(Int(threshold))",
+                service: service.iconName, window: "none", kind: .resetcredit, percent: nil,
                 emoji: "⏳",
                 title: String(format: String(localized: "%@ reset credit expires in %@"),
                               service.providerTitle, TimeFormatter.duration(from: remaining)),
@@ -884,7 +880,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    private func fireRefillIfDue(key: String, bucket: String,
+    private func fireRefillIfDue(key: String, service: String, bucket: String, percent: Int,
                                  title: String, body: String) {
         let armed = notifState(key, "armed")
         let now = Date().timeIntervalSince1970
@@ -894,7 +890,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         // "back to 100%" then contradicts the live reading the user is looking at. Past the grace
         // period, clear the arming silently so the next reset still arms.
         if now - armed <= Self.refillGrace, notifState(key, "depleted") == 1 {
-            sendNotification(identifier: "\(key)-refilled", window: bucket, emoji: "🔋", title: title, body: body)
+            sendNotification(identifier: "\(key)-refilled", service: service, window: bucket, kind: .refilled,
+                             percent: percent, emoji: "🔋", title: title, body: body)
         }
         setNotifState(key, "announced", armed)
         setNotifState(key, "depleted", 0)
@@ -917,7 +914,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         email.map { "\(body) (\($0))" } ?? body
     }
 
-    private func evaluateWindow(name: String, title: String, account: String?, window: QuotaWindow, percent: Int?, resetAt: Date?,
+    private func evaluateWindow(name: String, service: String, title: String, account: String?, window: QuotaWindow, percent: Int?, resetAt: Date?,
                                 windowSeconds: TimeInterval? = nil) {
         guard let percent else { return }
         let key = "\(name)-\(window.suffix)"
@@ -942,7 +939,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         // Refill: the window's reset came round. Fires once per reset, on the clock rather than on the
         // percent — a reading flickering back to 100 is not a reset.
         fireRefillIfDue(
-            key: key, bucket: bucket,
+            key: key, service: service, bucket: bucket, percent: percent,
             title: "\(title) \(label)",
             body: Self.withAccount(window == .fiveHour ? String(localized: "Your 5-hour quota is back to 100%. Pick up where you left off.")
                 : isMonthly ? String(localized: "Your monthly quota is back to 100%. Pick up where you left off.")
@@ -955,12 +952,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         // A service that reports no reset at all stores 0 and so warns only once, until one appears.
         let lowKey = "notif.\(key).low"
         let resetStamp = resetAt?.timeIntervalSince1970 ?? 0
+        let storedWarned = UserDefaults.standard.object(forKey: lowKey) as? Double
+        let lastWarned = lowWarnedResetOnceKnown(lastWarnedReset: storedWarned, resetStamp: resetStamp,
+                                                 isLow: percent <= lowThreshold,
+                                                 now: Date().timeIntervalSince1970)
+        if lastWarned != storedWarned {
+            if let lastWarned { UserDefaults.standard.set(lastWarned, forKey: lowKey) }
+            else { UserDefaults.standard.removeObject(forKey: lowKey) }
+        }
         // Inclusive: a 30-day window's threshold is 5, and an account sitting at exactly 5% is the
         // case the warning exists for — a strict `<` waited for 4% before saying anything.
         // A window refilling within 15 minutes needs no warning: it would only be noise.
         guard percent <= lowThreshold,
               resetAt.map({ $0.timeIntervalSinceNow > 15 * 60 }) ?? true,
-              lowAlertIsDue(lastWarnedReset: UserDefaults.standard.object(forKey: lowKey) as? Double,
+              lowAlertIsDue(lastWarnedReset: lastWarned,
                             resetStamp: resetStamp, now: Date().timeIntervalSince1970) else { return }
         UserDefaults.standard.set(resetStamp, forKey: lowKey)
 
@@ -976,7 +981,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         }
         sendNotification(
             identifier: key,
-            window: bucket,
+            service: service, window: bucket, kind: .low, percent: percent,
             emoji: "🪫",
             title: String(format: String(localized: "%@ %@ quota: %d%%"), title, label, percent),
             body: Self.withAccount(body, account)
@@ -995,24 +1000,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         let f = DateFormatter(); f.dateFormat = "HH:mm"; return f
     }()
 
-    private func sendNotification(identifier: String, window: String? = nil, emoji: String, title: String, body: String) {
-        // Derive a categorical type from the identifier: "Claude-5h", "Codex-weekly-refilled", etc.
-        let parts = identifier.split(separator: "-")
-        let service = parts.first.map(String.init) ?? "unknown"
-        let isRefill = identifier.hasSuffix("-refilled")
-        let window = window ?? (identifier.contains("weekly") ? "weekly" : "5h")
-        let kind = identifier.contains("resetcredit") ? "resetcredit" : (isRefill ? "refilled" : "low")
-        Telemetry.signal("notification.sent", parameters: [
-            "service": service, "window": window, "kind": kind
-        ])
+    private enum NotificationKind: String {
+        case low, refilled, resetcredit
+    }
 
+    /// With a delegate set, a notification arriving while Mimir is frontmost (the panel is open) is
+    /// shown only if this says so; leaving it out silenced those banners and sounds.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            willPresent notification: UNNotification) async
+        -> UNNotificationPresentationOptions {
+        [.banner, .sound, .list]
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            didReceive response: UNNotificationResponse) async {
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+              let raw = response.notification.request.content.userInfo["kind"] as? String,
+              let kind = NotificationKind(rawValue: raw) else { return }
+        await Telemetry.signal("notification_clicked", parameters: ["kind": kind.rawValue])
+    }
+
+    private func sendNotification(identifier: String, service: String, window: String, kind: NotificationKind,
+                                  percent: Int?, emoji: String, title: String, body: String) {
         let content = UNMutableNotificationContent()
+        content.userInfo = ["kind": kind.rawValue]
         // Stamp the send time: the stacked banner shows no age, so "quota ready" read the same
         // whether it arrived a minute or four hours ago.
         content.title = "\(emoji) \(Self.notificationClock.string(from: Date())): \(title)"
         content.body = body
         content.sound = .default
         let req = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
-        UNUserNotificationCenter.current().add(req)
+        let parameters = ["service": Telemetry.serviceName(service) ?? "unknown", "window": window,
+                          "kind": kind.rawValue, "percent_bucket": Telemetry.percentBucket(percent)]
+        UNUserNotificationCenter.current().add(req) { error in
+            guard error == nil else { return }
+            Task { @MainActor in Telemetry.signal("notification_sent", parameters: parameters) }
+        }
     }
 }
