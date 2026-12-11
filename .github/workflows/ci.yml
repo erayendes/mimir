@@ -36,6 +36,9 @@ jobs:
       - name: Run unit tests
         run: swift test
 
+      - name: Check the appcast generator
+        run: python3 script/test_gen_appcast_item.py
+
       # XcodeGen generates the widget extension's .xcodeproj from project.yml (release.sh builds it).
       - name: Install XcodeGen
         run: brew install xcodegen

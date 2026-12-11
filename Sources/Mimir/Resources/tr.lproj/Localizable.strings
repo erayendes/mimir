@@ -30,7 +30,6 @@
 "No active services detected.\nMake sure Claude Code, Codex, or Antigravity is running." = "Aktif servis bulunamadı.\nClaude Code, Codex veya Antigravity'nin çalıştığından emin ol.";
 
 /* Update */
-"Check for updates" = "Güncellemeleri denetle";
 
 /* Launch at login prompt */
 "Launch Mimir at login?" = "Mimir girişte açılsın mı?";
@@ -114,7 +113,6 @@
 "Report an issue" = "Sorun bildir";
 "Support" = "Destek";
 "Settings" = "Ayarlar";
-"Version %@ — check for updates" = "Sürüm %@ — güncellemeleri denetle";
 "Couldn't change the login item" = "Giriş öğesi değiştirilemedi";
 "Mimir opens when you sign in." = "Oturum açtığınızda Mimir açılır.";
 "When a quota is about to run out." = "Bir kota bitmek üzereyken haber verir.";
@@ -133,3 +131,7 @@
 "pace.empty.days" = "Yenilenene kadar ~%lld gün kotasız kalırsınız";
 "pace.leftAtReset" = "Bu tempoyla ~%%%lld kotanızı kullanmayacaksınız";
 "pace.unused" = "Tahmin için henüz yeterli kullanım yok";
+"Mimir %@ is ready to install" = "Mimir %@ güncellemesi hazır";
+"Restart" = "Yeniden Başlat";
+"What's New" = "Yenilikler";
+"What's New in Mimir" = "Mimir'de yenilikler";

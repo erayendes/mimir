@@ -62,6 +62,15 @@ chmod +x "$APP_CONTENTS/MacOS/$APP_NAME"
 cp -R "$ROOT_DIR/Sources/Mimir/Resources/BrandIcons" "$APP_CONTENTS/Resources/" 2>/dev/null || true
 cp -R "$ROOT_DIR/Sources/Mimir/Resources/en.lproj"   "$APP_CONTENTS/Resources/" 2>/dev/null || true
 cp -R "$ROOT_DIR/Sources/Mimir/Resources/tr.lproj"   "$APP_CONTENTS/Resources/" 2>/dev/null || true
+# The What's New window reads this version's changelog entry, one file per language. A beta or a
+# local build has no entry of its own, so no file and no window.
+for pair in "en:## English" "tr:## Türkçe"; do
+  notes="$APP_CONTENTS/Resources/${pair%%:*}.lproj/WhatsNew.md"
+  awk -v v="### [$VERSION]" -v lang="${pair#*:}" \
+    '/^## /{on=($0==lang)} on&&index($0,v)==1{c=1;next} c&&/^### \[/{c=0} c' \
+    "$ROOT_DIR/docs/CHANGELOG.md" > "$notes" 2>/dev/null || true
+  grep -q '[^[:space:]]' "$notes" 2>/dev/null || rm -f "$notes"
+done
 cp "$ROOT_DIR/Sources/Mimir/Resources/AppIcon.png"   "$APP_CONTENTS/Resources/" 2>/dev/null || true
 cp "$ROOT_DIR/Sources/Mimir/Resources/MenuIcon.png"  "$APP_CONTENTS/Resources/" 2>/dev/null || true
 

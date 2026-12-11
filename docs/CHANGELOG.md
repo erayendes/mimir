@@ -11,11 +11,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### [Unreleased]
 
-Usage statistics now go to Google Analytics for Firebase instead of TelemetryDeck. Crash reports now go to Firebase Crashlytics instead of Sentry.
+#### New
 
-One switch in the menu, "Usage and crash reports", turns both off. Before, crash reports could not be turned off.
+- Updates now download in the background. When one is ready, the popover shows a Restart button. If you don't click it, the update installs the next time Mimir quits.
+- After you update, Mimir shows what changed in the new version.
 
-A low-quota warning no longer repeats when the provider sends the reset time late.
+#### Improvements
+
+- Usage statistics now go to Google Analytics for Firebase instead of TelemetryDeck. Crash reports now go to Firebase Crashlytics instead of Sentry.
+- One switch in the menu, "Usage and crash reports", turns both off. Crash reports could not be turned off before.
+
+#### Fixes
+
+- A low-quota warning no longer repeats when the provider sends the reset time late.
 
 ### [3.3] - 2026-12-03
 
@@ -817,11 +825,19 @@ sürümlendirme ise [Semantic Versioning](https://semver.org/spec/v2.0.0.html) k
 
 ### [Unreleased]
 
-Kullanım istatistikleri artık TelemetryDeck yerine Google Analytics for Firebase'e gidiyor. Çökme raporları da Sentry yerine Firebase Crashlytics'e gidiyor.
+#### Yeni
 
-Menüdeki "Kullanım ve çökme raporları" ayarı ikisini birden kapatıyor. Önceden çökme raporları kapatılamıyordu.
+- Güncellemeler artık arka planda indiriliyor. Hazır olunca popover'da "Yeniden Başlat" düğmesi görünüyor. Düğmeye basılmazsa güncelleme, Mimir bir sonraki kez kapatıldığında kurulur.
+- Güncellemeden sonra açılan pencere, yeni sürümde nelerin değiştiğini gösteriyor.
 
-Sağlayıcı sıfırlanma zamanını geç bildirdiğinde düşük kota uyarısı artık tekrarlanmıyor.
+#### İyileştirmeler
+
+- Kullanım istatistikleri artık TelemetryDeck yerine Google Analytics for Firebase'e gönderiliyor. Çökme raporları da Sentry yerine Firebase Crashlytics'e gönderiliyor.
+- Menüdeki "Kullanım ve çökme raporları" ayarı ikisini birden kapatıyor. Önceden çökme raporları kapatılamıyordu.
+
+#### Düzeltmeler
+
+- Sağlayıcı sıfırlanma zamanını geç bildirdiğinde düşük kota uyarısı artık üst üste gelmiyor.
 
 ### [3.3] - 2026-12-03
 

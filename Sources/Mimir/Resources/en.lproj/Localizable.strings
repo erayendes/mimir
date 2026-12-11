@@ -30,7 +30,6 @@
 "No active services detected.\nMake sure Claude Code, Codex, or Antigravity is running." = "No active services detected.\nMake sure Claude Code, Codex, or Antigravity is running.";
 
 /* Update */
-"Check for updates" = "Check for updates";
 
 /* Launch at login prompt */
 "Launch Mimir at login?" = "Launch Mimir at login?";
@@ -114,7 +113,6 @@
 "Report an issue" = "Report an issue";
 "Support" = "Support";
 "Settings" = "Settings";
-"Version %@ — check for updates" = "Version %@ — check for updates";
 "Couldn't change the login item" = "Couldn't change the login item";
 "Mimir opens when you sign in." = "Mimir opens when you sign in.";
 "When a quota is about to run out." = "When a quota is about to run out.";
@@ -133,3 +131,7 @@
 "pace.empty.days" = "Then ~%lldd without quota until it renews";
 "pace.leftAtReset" = "At this pace ~%lld%% of your quota goes unused";
 "pace.unused" = "Not enough use for a forecast yet";
+"Mimir %@ is ready to install" = "Mimir %@ is ready to install";
+"Restart" = "Restart";
+"What's New" = "What's New";
+"What's New in Mimir" = "What's New in Mimir";

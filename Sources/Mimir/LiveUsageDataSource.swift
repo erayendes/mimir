@@ -10,6 +10,8 @@ final class UsageStore: ObservableObject {
         LiveUsageDataSource().snapshotOrFallback($0.name, iconName: $0.iconName)
     }
     @Published var isRefreshing = false
+    /// An update Sparkle has downloaded: its version, and the call that installs it and relaunches.
+    @Published var readyUpdate: (version: String, install: () -> Void)?
     private let source = LiveUsageDataSource()
     /// Per-service fetch cooldown: while `Date()` is before the stored value, that service is
     /// served from its snapshot instead of hitting the network (set after an HTTP 429 / expired

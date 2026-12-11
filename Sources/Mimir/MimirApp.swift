@@ -56,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, UN
     private var resignObserver: NSObjectProtocol?
     private var cancellables: Set<AnyCancellable> = []
     private var updaterController: SPUStandardUpdaterController?
+    private var whatsNewWindow: NSWindow?
     // Per-window notification state lives in UserDefaults (see `notifState`), keyed
     // "<service>-5h" / "<service>-weekly" — a relaunch must not re-fire an alert already sent.
     private var iconSource: NSImage?
@@ -100,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, UN
         reportInstalledUpdate()
         refreshTelemetryProperties()
         UNUserNotificationCenter.current().delegate = self
+        let previousVersion = UserDefaults.standard.string(forKey: Self.lastLaunchedVersionKey)
         relaunchWidgetExtensionIfUpdated()
 
         updaterController = SPUStandardUpdaterController(
@@ -107,8 +109,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, UN
             updaterDelegate: self,
             userDriverDelegate: plainVersions
         )
+        // Updates arrive without a dialog: Sparkle looks every six hours and downloads what it
+        // finds; the popover then offers the restart (see `willInstallUpdateOnQuit`). Set here
+        // rather than in Info.plist because a stored answer to Sparkle's old prompt would win.
+        if let updater = updaterController?.updater {
+            updater.automaticallyChecksForUpdates = true
+            updater.automaticallyDownloadsUpdates = true
+            updater.updateCheckInterval = 6 * 60 * 60
+        }
 
         NSApp.setActivationPolicy(.accessory)
+        if WhatsNew.isDue(previous: previousVersion, version: Telemetry.appVersion) { showWhatsNew() }
 
         iconSource = Bundle.main.url(forResource: "MenuIcon", withExtension: "png")
             .flatMap { NSImage(contentsOf: $0) }
@@ -140,9 +151,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, UN
                     let ceiling = min(PopoverMetrics.maxHeight, screenCap)
                     self.resizePanel(toHeight: min(max(height, 80), ceiling))
                 },
-                checkForUpdates: { [weak self] in
-                    self?.menuCheckForUpdates()
-                },
                 settings: PopoverSettings(
                     version: (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "dev",
                     launchAtLogin: { SMAppService.mainApp.status == .enabled },
@@ -155,7 +163,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, UN
                     toggleTelemetry: { [weak self] in self?.toggleTelemetry() },
                     betaChannel: { Self.betaChannelEnabled },
                     toggleBetaChannel: { [weak self] in self?.toggleBetaChannel() },
-                    checkForUpdates: { [weak self] in self?.menuCheckForUpdates() },
+                    showWhatsNew: { [weak self] in self?.showWhatsNew() },
                     openIssues: { [weak self] in self?.openIssues() },
                     openSupport: { [weak self] in self?.openSupport() },
                     quit: { NSApp.terminate(nil) }
@@ -335,8 +343,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, UN
         menu.addItem(.separator())
 
         let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "dev"
-        let update = NSMenuItem(title: String(format: String(localized: "Version %@ — check for updates"), version),
-                                action: #selector(menuCheckForUpdates), keyEquivalent: "")
+        // With notes in the bundle the item opens them; a beta or a local build only names its version.
+        let hasNotes = !WhatsNew.sections.isEmpty
+        let update = NSMenuItem(
+            title: hasNotes ? "\(String(localized: "What's New")) · \(version)"
+                            : "\(String(localized: "Version")) \(version)",
+            action: hasNotes ? #selector(showWhatsNew) : nil, keyEquivalent: "")
         update.target = self
         menu.addItem(update)
 
@@ -370,9 +382,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, UN
         NSWorkspace.shared.open(URL(string: "https://github.com/erayendes/mimir/issues/new?template=bug_report.yml")!)
     }
 
-    @objc func openSupport() {
-        Telemetry.signal("link_tapped", parameters: ["target": "support"])
+    @objc func openSupport() { openSupportPage(target: "support") }
+
+    private func openSupportPage(target: String) {
+        Telemetry.signal("link_tapped", parameters: ["target": target])
         NSWorkspace.shared.open(URL(string: "https://buymeacoffee.com/erayendes")!)
+    }
+
+    @objc func showWhatsNew() {
+        let sections = WhatsNew.sections
+        guard !sections.isEmpty else { return }
+        Telemetry.signal("whats_new_shown")
+        let window = whatsNewWindow ?? {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: WhatsNewView(
+                version: Telemetry.appVersion, sections: sections,
+                support: { [weak self] in self?.openSupportPage(target: "whats_new_support") })))
+            window.styleMask = [.titled, .closable]
+            window.title = String(localized: "What's New")
+            window.isReleasedWhenClosed = false
+            window.center()
+            return window
+        }()
+        whatsNewWindow = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
     }
 
     @objc func toggleLaunchAtLogin() {
@@ -400,7 +433,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, UN
     func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
                  immediateInstallationBlock: @escaping () -> Void) -> Bool {
         rememberUpdate(item)
-        return false // Sparkle retains control of the installation.
+        // Ours to offer: the popover shows "ready" with a restart button. Returning true also keeps
+        // Sparkle from raising its own dialog later; it still installs on quit if nobody clicks.
+        store.readyUpdate = (item.displayVersionString, immediateInstallationBlock)
+        return true
     }
 
     private func rememberUpdate(_ item: SUAppcastItem) {
@@ -431,7 +467,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, UN
         Telemetry.signal("settings_changed", parameters: ["setting": "beta_channel"])
         Telemetry.signal("beta_channel", parameters: ["joined": joining ? "1" : "0"])
         // Joining is a request for the beta, so go and look for it now rather than at the next tick.
-        if joining { updaterController?.checkForUpdates(nil) }
+        if joining { updaterController?.updater.checkForUpdatesInBackground() }
     }
 
     /// Notifications are on until the user says otherwise; the key only ever records a refusal.
@@ -560,11 +596,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, UN
         case .alertSecondButtonReturn: return .useMimir
         default: return .keepCurrent
         }
-    }
-
-    @objc private func menuCheckForUpdates() {
-        updaterController?.checkForUpdates(nil)
-        Telemetry.signal("update_check_requested")
     }
 
     private func refreshTelemetryProperties() {
@@ -861,8 +892,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, UN
     /// the appex (`pluginkit -a`, public CLI — PlugInKit and chronod pick the new bundle up), kill our
     /// own stale process (WidgetKit respawns it from the new bundle on the next reload, requested
     /// right away). Gated on the version so a routine launch doesn't flicker the widgets.
+    private static let lastLaunchedVersionKey = "widget.lastLaunchedVersion"
+
     private func relaunchWidgetExtensionIfUpdated() {
-        let key = "widget.lastLaunchedVersion"
+        let key = Self.lastLaunchedVersionKey
         // The build number too: every local build shares the release's version, and a rebuild
         // installed over the last one left the widget running the replaced binary, blank.
         let info = Bundle.main.infoDictionary

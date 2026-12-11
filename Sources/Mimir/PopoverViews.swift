@@ -8,7 +8,6 @@ struct PopoverView: View {
     /// Reports the measured content height so AppKit can size the popover.
     /// Plain callback on purpose — see the note at the construction site.
     let onContentHeightChange: (CGFloat) -> Void
-    let checkForUpdates: () -> Void
     /// Everything the settings side needs. Passed in rather than reached for: the view stays a
     /// view, and AppKit keeps owning the login item, the hook and the quit.
     let settings: PopoverSettings
@@ -41,7 +40,7 @@ struct PopoverView: View {
                         .opacity(showingSettings ? 0 : 1)
                         .allowsHitTesting(!showingSettings)
                     ScrollView(showsIndicators: false) {
-                        SettingsFace(settings: settings, onBack: { flip() })
+                        SettingsFace(settings: settings, readyUpdate: store.readyUpdate, onBack: { flip() })
                             .measuringHeight { settingsHeight = $0; reportHeight() }
                     }
                     .opacity(showingSettings ? 1 : 0)
@@ -69,7 +68,8 @@ struct PopoverView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     notificationBanner
                     contentView(now: now)
-                    MilowdaMark(checkForUpdates: settings.checkForUpdates)
+                    updateRow
+                    MilowdaMark(showWhatsNew: settings.showWhatsNew)
                 }
                 .padding(.bottom, 4)
                 .measuringHeight { quotaHeight = $0; reportHeight() }
@@ -172,6 +172,23 @@ struct PopoverView: View {
         }
     }
 
+    /// A downloaded update waiting for a restart. Without the click it installs on the next quit.
+    @ViewBuilder
+    private var updateRow: some View {
+        if let update = store.readyUpdate {
+            HStack(spacing: 8) {
+                Text(String(format: String(localized: "Mimir %@ is ready to install"), update.version))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Color.primary.opacity(0.7))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(String(localized: "Restart"), action: update.install)
+                    .controlSize(.small)
+            }
+            .padding(.horizontal, 22)
+            .padding(.top, 9)
+        }
+    }
+
     private var emptyState: some View {
         VStack(spacing: 12) {
             Image(systemName: "gauge.with.dots.needle.0percent")
@@ -203,7 +220,7 @@ struct PopoverSettings {
     var toggleTelemetry: () -> Void
     var betaChannel: () -> Bool
     var toggleBetaChannel: () -> Void
-    var checkForUpdates: () -> Void
+    var showWhatsNew: () -> Void
     var openIssues: () -> Void
     var openSupport: () -> Void
     var quit: () -> Void
@@ -214,7 +231,10 @@ struct PopoverSettings {
 /// groups were separating things nobody needed separated.
 struct SettingsFace: View {
     let settings: PopoverSettings
+    var readyUpdate: (version: String, install: () -> Void)?
     let onBack: () -> Void
+
+    private static let hasNotes = !WhatsNew.sections.isEmpty
 
     /// Every flag here lives outside SwiftUI — a login item, a file on disk, a defaults key — so
     /// none of them can be observed. They're read into state when the face appears and after each
@@ -257,8 +277,18 @@ struct SettingsFace: View {
                 row("chart.bar", String(localized: "Usage and crash reports"),
                     String(localized: "Sent to Google Firebase without account details."),
                     checked: flags.telemetry, action: settings.toggleTelemetry)
-                row("arrow.down.circle", String(localized: "Version"),
-                    settings.version, action: settings.checkForUpdates)
+                if let update = readyUpdate {
+                    row("arrow.down.circle",
+                        String(format: String(localized: "Mimir %@ is ready to install"), update.version),
+                        String(localized: "Restart"), action: update.install)
+                } else if Self.hasNotes {
+                    row("sparkles", String(localized: "What's New"),
+                        "\(String(localized: "Version")) \(settings.version)", action: settings.showWhatsNew)
+                } else {
+                    // A beta or a local build carries no notes: the row only names the version.
+                    row("arrow.down.circle", String(localized: "Version"), settings.version, action: {})
+                        .allowsHitTesting(false)
+                }
                 row("testtube.2", String(localized: "Join the beta"), nil,
                     checked: flags.betaChannel, action: settings.toggleBetaChannel)
                 row("ladybug", String(localized: "Report an issue"), nil, action: settings.openIssues)
@@ -280,7 +310,7 @@ struct SettingsFace: View {
             .padding(.top, 11)
             .padding(.bottom, 4)
 
-            MilowdaMark(checkForUpdates: settings.checkForUpdates)
+            MilowdaMark(showWhatsNew: settings.showWhatsNew)
         }
         .padding(.vertical, 4)
         .onAppear(perform: reload)
@@ -340,14 +370,14 @@ struct SettingsFace: View {
 /// The footer on both faces: which build this is on the left, who made it on the right. The badge
 /// moved down here from the header — beside the wordmark it made "mimir" read as a caption to it.
 struct MilowdaMark: View {
-    let checkForUpdates: () -> Void
+    let showWhatsNew: () -> Void
 
     /// The version — on a local build, the release it's heading for.
     private static let badge = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "dev"
 
     var body: some View {
         HStack {
-            Button(action: checkForUpdates) {
+            Button(action: showWhatsNew) {
                 Text(Self.badge)
                     .font(.system(size: 9, weight: .medium).monospacedDigit())
                     .foregroundStyle(Color.primary.opacity(0.4))
@@ -361,7 +391,7 @@ struct MilowdaMark: View {
             }
             .buttonStyle(.plain)
             .pointingHandCursor()
-            .help(String(localized: "Check for updates"))
+            .help(String(localized: "What's New"))
 
             Spacer(minLength: 0)
             Button {

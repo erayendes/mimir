@@ -4,14 +4,31 @@
 import argparse
 import datetime
 import os
+import re
 import sys
 
 MIN_SYSTEM_VERSION = "14.0"
 
+# Sparkle shows the notes in a web view about 640 by 235 points: short lines, no wasted margin.
+STYLE = """<style>
+:root { color-scheme: light dark; }
+body { font: 13px/1.45 -apple-system, sans-serif; margin: 10px 14px; }
+h4 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; opacity: .6; margin: 14px 0 6px; }
+h4:first-child { margin-top: 0; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { border-left: 2px solid rgba(128, 128, 128, .35); padding-left: 10px; margin: 0 0 9px; }
+p { margin: 0 0 9px; }
+</style>"""
+
+
+def split_languages(notes):
+    """English above a line of '---', Turkish below it. Without that line: one language."""
+    parts = re.split(r"^\s*(?:---|—)\s*$", notes, maxsplit=1, flags=re.M)
+    return [("en", parts[0]), ("tr", parts[1])] if len(parts) == 2 else [(None, notes)]
+
 
 def md_to_html(text):
     """Convert the subset of markdown used in Mimir release notes to HTML."""
-    import re
     def inline(s):
         # **bold** → <b>bold</b> and [text](url) → <a>, inside paragraphs, list items, blockquotes.
         s = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', s)
@@ -20,12 +37,12 @@ def md_to_html(text):
     out = []
     in_ul = False
     for line in lines:
-        # h4 → bold paragraph
+        # h4 → section heading
         if line.startswith("#### "):
             if in_ul:
                 out.append("</ul>")
                 in_ul = False
-            out.append(f"<p><b>{line[5:].strip()}</b></p>")
+            out.append(f"<h4>{line[5:].strip()}</h4>")
         # list item
         elif line.startswith("- "):
             if not in_ul:
@@ -70,6 +87,11 @@ def build_item(version, build_number, url, signature, length, notes, pub_date, c
     # shown only to installs that asked for that channel, which is how a beta can sit in the same
     # feed as a stable release without being offered to people who didn't opt in.
     channel_line = f"      <sparkle:channel>{channel}</sparkle:channel>\n" if channel else ""
+    # One <description> per language: Sparkle shows the one that matches the user's language.
+    descriptions = ""
+    for lang, text in split_languages(notes):
+        attr = f' xml:lang="{lang}"' if lang else ""
+        descriptions += f"      <description{attr}><![CDATA[\n{STYLE}\n{md_to_html(text)}\n      ]]></description>\n"
     return (
         f"    <item>\n"
         f"      <title>Mimir {version}</title>\n"
@@ -77,7 +99,7 @@ def build_item(version, build_number, url, signature, length, notes, pub_date, c
         f"      <sparkle:version>{build_number}</sparkle:version>\n"
         f"      <sparkle:shortVersionString>{version}</sparkle:shortVersionString>\n"
         f"      <pubDate>{pub_date}</pubDate>\n"
-        f"      <description><![CDATA[\n{md_to_html(notes)}\n      ]]></description>\n"
+        f"{descriptions}"
         f"      <enclosure\n"
         f"        url=\"{url}\"\n"
         f"        sparkle:edSignature=\"{signature}\"\n"
