@@ -8,7 +8,70 @@
     <description>Mimir update feed</description>
     <language>en</language>
 
-                                                                                                                                <item>
+                                                                                                                                    <item>
+      <title>Mimir 3.3.1</title>
+      <sparkle:version>300301000</sparkle:version>
+      <sparkle:shortVersionString>3.3.1</sparkle:shortVersionString>
+      <pubDate>Fri, 11 Dec 2026 13:42:16 +0000</pubDate>
+      <description xml:lang="en"><![CDATA[
+<style>
+:root { color-scheme: light dark; }
+body { font: 13px/1.45 -apple-system, sans-serif; margin: 10px 14px; }
+h4 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; opacity: .6; margin: 14px 0 6px; }
+h4:first-child { margin-top: 0; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { border-left: 2px solid rgba(128, 128, 128, .35); padding-left: 10px; margin: 0 0 9px; }
+p { margin: 0 0 9px; }
+</style>
+<h4>New</h4>
+<ul>
+<li>Updates now download in the background. When one is ready, the popover shows a Restart button. If you don't click it, the update installs the next time Mimir quits.</li>
+<li>After you update, Mimir shows what changed in the new version.</li>
+</ul>
+<h4>Improvements</h4>
+<ul>
+<li>Usage statistics now go to Google Analytics for Firebase instead of TelemetryDeck. Crash reports now go to Firebase Crashlytics instead of Sentry.</li>
+<li>One switch in the menu, "Usage and crash reports", turns both off. Crash reports could not be turned off before.</li>
+</ul>
+<h4>Fixes</h4>
+<ul>
+<li>A low-quota warning no longer repeats when the provider sends the reset time late.</li>
+</ul>
+      ]]></description>
+      <description xml:lang="tr"><![CDATA[
+<style>
+:root { color-scheme: light dark; }
+body { font: 13px/1.45 -apple-system, sans-serif; margin: 10px 14px; }
+h4 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; opacity: .6; margin: 14px 0 6px; }
+h4:first-child { margin-top: 0; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { border-left: 2px solid rgba(128, 128, 128, .35); padding-left: 10px; margin: 0 0 9px; }
+p { margin: 0 0 9px; }
+</style>
+<h4>Yeni</h4>
+<ul>
+<li>Güncellemeler artık arka planda indiriliyor. Hazır olunca popover'da "Yeniden Başlat" düğmesi görünüyor. Düğmeye basılmazsa güncelleme, Mimir bir sonraki kez kapatıldığında kurulur.</li>
+<li>Güncellemeden sonra açılan pencere, yeni sürümde nelerin değiştiğini gösteriyor.</li>
+</ul>
+<h4>İyileştirmeler</h4>
+<ul>
+<li>Kullanım istatistikleri artık TelemetryDeck yerine Google Analytics for Firebase'e gönderiliyor. Çökme raporları da Sentry yerine Firebase Crashlytics'e gönderiliyor.</li>
+<li>Menüdeki "Kullanım ve çökme raporları" ayarı ikisini birden kapatıyor. Önceden çökme raporları kapatılamıyordu.</li>
+</ul>
+<h4>Düzeltmeler</h4>
+<ul>
+<li>Sağlayıcı sıfırlanma zamanını geç bildirdiğinde düşük kota uyarısı artık üst üste gelmiyor.</li>
+</ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/erayendes/mimir/releases/download/v3.3.1/Mimir.zip"
+        sparkle:edSignature="GIjsXkLi1DW9VOR1LOElSEb4VeWLGkLy1sxHJ6uPr/nrbekXNXKdiGPoKI+oAu8b/6JL6xNudh8A/e6gSEU6Bw=="
+        length="7158079"
+        type="application/octet-stream"
+        sparkle:minimumSystemVersion="14.0"/>
+    </item>
+
+<item>
       <title>Mimir 3.3</title>
       <sparkle:version>300300000</sparkle:version>
       <sparkle:shortVersionString>3.3</sparkle:shortVersionString>
