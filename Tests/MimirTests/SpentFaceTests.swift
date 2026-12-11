@@ -8,9 +8,9 @@ final class SpentFaceTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_700_000_000)
 
     func testCountdownIsHoursAndMinutesThenDaysInFront() {
-        // Typed spans: untyped literal sums time out the type checker on CI.
-        let fourHours: TimeInterval = 4 * 3600 + 12 * 60
-        let threeDays: TimeInterval = 3 * 86_400 + 23 * 3600 + 12 * 60
+        // Plain seconds: a sum of literals, even a typed one, times out the type checker on CI.
+        let fourHours: TimeInterval = 15_120   // 4 h 12 min
+        let threeDays: TimeInterval = 342_720  // 3 d 23 h 12 min
         XCTAssertEqual(SpentFace.countdown(fourHours, dayUnit: "g"), "04:12")
         XCTAssertEqual(SpentFace.countdown(threeDays, dayUnit: "g"), "3g 23:12")
         // Rounded up: a few seconds left must not read as already refilled.
