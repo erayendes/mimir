@@ -1065,7 +1065,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate, UN
         let req = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
         let parameters = ["service": Telemetry.serviceName(service) ?? "unknown", "window": window,
                           "kind": kind.rawValue, "percent_bucket": Telemetry.percentBucket(percent)]
-        UNUserNotificationCenter.current().add(req) { error in
+        UNUserNotificationCenter.current().add(req, withCompletionHandler: Self.notificationAdded(parameters))
+    }
+
+    /// UserNotifications runs this on its own queue: a main-actor closure traps there (3.3.1 crashed so).
+    static func notificationAdded(_ parameters: [String: String]) -> @Sendable (Error?) -> Void {
+        { error in
             guard error == nil else { return }
             Task { @MainActor in Telemetry.signal("notification_sent", parameters: parameters) }
         }
