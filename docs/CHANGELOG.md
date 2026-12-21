@@ -9,6 +9,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+### [3.3.2] - 2026-12-21
+
+#### Fixes
+
+- Mimir no longer closes when it sends a notification. In 3.3.1 it closed each time one went out.
+
 ### [3.3.1] - 2026-12-11
 
 #### New
@@ -822,6 +828,12 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenecektir.
 
 Format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) standardına,
 sürümlendirme ise [Semantic Versioning](https://semver.org/spec/v2.0.0.html) kurallarına uygundur.
+
+### [3.3.2] - 2026-12-21
+
+#### Düzeltmeler
+
+- Mimir artık bildirim gösterdiğinde kapanmıyor. 3.3.1'de her bildirimde kapanıyordu.
 
 ### [3.3.1] - 2026-12-11
 
