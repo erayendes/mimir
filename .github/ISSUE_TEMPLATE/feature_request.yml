@@ -1,7 +1,7 @@
 name: "✨ Feature Request"
 description: "Suggest a new feature or improvement for Mimir"
 title: "[Feature]: "
-labels: ["enhancement"]
+type: Task
 body:
   - type: textarea
     id: problem-motivation
