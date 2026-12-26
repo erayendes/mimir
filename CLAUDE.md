@@ -21,10 +21,10 @@ Geliştiricinin yaptığı:
 
 1. `docs/CHANGELOG.md`'ye yeni sürüm bölümünü ekle — **hem `## English` hem `## Türkçe`
    altında** `### [X.Y]` başlığıyla (release notları buradan çekilir, EN sonra TR).
-2. Tag at ve push'la:
+2. Sürüm dalını PR ile `main`'e al. Eray onaylayıp PR merge edilince tag at ve yalnızca tag'i push'la:
 
 ```bash
-git tag vX.Y && git push && git push origin vX.Y
+git switch main && git pull --ff-only && git tag vX.Y && git push origin vX.Y
 ```
 
 Beta: sürüm `X.Y-beta.N` (tag `vX.Y-beta.N`, dal `release/X.Y-beta.N`) — beta kanalına gider.
@@ -35,8 +35,12 @@ Beta: sürüm `X.Y-beta.N` (tag `vX.Y-beta.N`, dal `release/X.Y-beta.N`) — bet
 - **Yerel:** `main` + üzerinde çalışılan sıradaki beta dalı (henüz push edilmez).
 - Beta tag'i atılınca: yerel dal push'lanır, uzaktaki bir önceki beta dalı silinir, yerelde
   sıradakinin dalı (`release/X.Y-beta.N+1`) açılır.
-- Final (`vX.Y`): beta dalı main'e merge edilir, beta dalları silinir.
-- README/docs değişikliği hemen görünsün diye main'e de cherry-pick edilir.
+- `main`'e elle doğrudan commit atılmaz; her değişiklik PR ile girer. Tek istisna, CI'ın yayında
+  kendi attığı `appcast.xml` commit'idir.
+- Final (`vX.Y`): beta dalı PR ile main'e merge edilir, beta dalları silinir.
+- Acil düzeltme: `main`'den kısa bir dal açılır, PR ile girer, `vX.Y.Z` tag'i atılır; sonra `main`
+  açık beta dalına merge edilir.
+- README/docs değişikliği hemen görünsün diye main'e ayrı bir PR ile de alınır (cherry-pick).
 
 CI şunları yapar: build → Developer ID imzala → **notarize + staple** → dSYM'i
 Crashlytics’e yükle → `Mimir.zip` paketle → Sparkle `edSignature` üret → `appcast.xml`'i
