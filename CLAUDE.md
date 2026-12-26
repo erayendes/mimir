@@ -10,7 +10,7 @@ macOS menu bar app — Claude Code, Codex ve Antigravity için quota takibi.
 ```
 
 Ayrı bir dev uygulaması yok: yerel build makinedeki Mimir'in yerine kurulur (aynı bundle id,
-widget dahil). Sürümü release dalınınkidir (yoksa son tag); Info.plist'teki `MimirLocalBuild`
+widget dahil). Sürümü release dalınınkidir (`uat/*` dahil öbür dallarda son tag); Info.plist'teki `MimirLocalBuild`
 Google Analytics for Firebase ve Crashlytics’i susturur. Build numarası son yayınlanan tag'inkidir (+ zaman damgası), yani
 sıradaki beta/stable çıkınca Sparkle yerel build'i o notarize sürümle değiştirir.
 
@@ -21,26 +21,49 @@ Geliştiricinin yaptığı:
 
 1. `docs/CHANGELOG.md`'ye yeni sürüm bölümünü ekle — **hem `## English` hem `## Türkçe`
    altında** `### [X.Y]` başlığıyla (release notları buradan çekilir, EN sonra TR).
-2. Sürüm dalını PR ile `main`'e al. Eray onaylayıp PR merge edilince tag at ve yalnızca tag'i push'la:
+2. Eray yayını onaylayınca sürüm dalının ucuna tag at ve yalnızca tag'i push'la. Tag yayını
+   başlatır ve sonradan silinemez, değiştirilemez:
 
 ```bash
-git switch main && git pull --ff-only && git tag vX.Y && git push origin vX.Y
+git switch release/X.Y && git pull --ff-only && git tag vX.Y && git push origin vX.Y
 ```
 
-Beta: sürüm `X.Y-beta.N` (tag `vX.Y-beta.N`, dal `release/X.Y-beta.N`) — beta kanalına gider.
+3. Yayının çıktığını doğrula (GitHub release + `appcast.xml`), sonra sürüm dalını sormadan PR ile
+   `main`'e al. **Merge commit** kullan, squash değil: tag'li commit `main`'in geçmişinde kalmalı.
+4. Sürümün milestone'unu kapat, `release/X.Y` ve `uat/X.Y` dallarını sil.
+
+Beta: aynı dalda `vX.Y-beta.N` tag'i (CHANGELOG başlığı `### [X.Y-beta.N]`), beta kanalına gider.
+Her beta Eray'ın ayrı onayını ister. Beta'dan sonra `main`'e merge edilmez, dal sürer; 3. ve 4.
+adımlar yalnızca final içindir.
 
 ### Dallar
 
-- **Uzak:** `main` + yayınlanmış son beta dalı (test edilen).
-- **Yerel:** `main` + üzerinde çalışılan sıradaki beta dalı (henüz push edilmez).
-- Beta tag'i atılınca: yerel dal push'lanır, uzaktaki bir önceki beta dalı silinir, yerelde
-  sıradakinin dalı (`release/X.Y-beta.N+1`) açılır.
-- `main`'e elle doğrudan commit atılmaz; her değişiklik PR ile girer. Tek istisna, CI'ın yayında
-  kendi attığı `appcast.xml` commit'idir.
-- Final (`vX.Y`): beta dalı PR ile main'e merge edilir, beta dalları silinir.
-- Acil düzeltme: `main`'den kısa bir dal açılır, PR ile girer, `vX.Y.Z` tag'i atılır; sonra `main`
-  açık beta dalına merge edilir.
+- **`main`:** yalnızca yayınlanan kod. Elle doğrudan commit atılmaz; her değişiklik PR ile girer.
+  Tek istisna, CI'ın yayında kendi attığı `appcast.xml` ve `CITATION.cff` commit'idir.
+- **`release/X.Y`:** sıradaki sürüm; bütün betaları ve finali buradan çıkar. Yalnızca Review'dan
+  geçen işler girer.
+- **`feature/<ad>`:** geliştirme burada yapılır. Sürüm dalından açılır, PR ile oraya girer, merge
+  edilince silinir.
+- **`uat/X.Y`:** Eray'ın test edeceği işler burada toplanır, Mac'e `./script/build_and_run.sh` ile
+  kurulur. Her test turunda sürüm dalından yeniden kurulur, hiçbir zaman merge edilmez.
+- Hepsi GitHub'a push'lanır; hiçbir dal yalnızca yerelde kalmaz.
+- Acil düzeltme: `main`'den `release/X.Y.Z` açılır, `vX.Y.Z` tag'i orada atılır, yayın doğrulanınca
+  PR ile `main`'e girer; sonra `main` açık sürüm dalına merge edilir.
 - README/docs değişikliği hemen görünsün diye main'e ayrı bir PR ile de alınır (cherry-pick).
+
+### Review ve merge
+
+- Issue'nun `Need UAT?` alanı en geç Review'dan önce `Yes` ya da `No` yapılır; boş alan izin
+  sayılmaz. Ekran, kullanıcı verisi ya da kullanıcının okuduğu bir metin değişiyorsa, iş riskliyse
+  ya da emin olunamıyorsa `Yes`.
+- **`No`:** testler temizse ve ajan değişikliğini baştan okuyup sorun bulmadıysa feature dalını
+  sormadan sürüm dalına merge eder.
+- **`Yes`:** ajan neyin test edileceğini adım adım yazar, işi `erayendes`'e atar. Eray isteyince
+  bekleyen işler `uat/X.Y`'de toplanır; onayladığı işin feature dalı sürüm dalına merge edilir.
+- Giriş/yetki, kullanıcı verisi ya da veri taşıma koduna dokunan işi, Eray'a gitmeden önce başka
+  bir ajan da inceler.
+
+### CI
 
 CI şunları yapar: build → Developer ID imzala → **notarize + staple** → dSYM'i
 Crashlytics’e yükle → `Mimir.zip` paketle → Sparkle `edSignature` üret → `appcast.xml`'i
