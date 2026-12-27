@@ -40,7 +40,7 @@ adımlar yalnızca final içindir.
 
 - **`main`:** yalnızca yayınlanan kod. Elle doğrudan commit atılmaz; her değişiklik PR ile girer.
   Tek istisna, CI'ın yayında kendi attığı `appcast.xml` ve `CITATION.cff` commit'idir.
-- **`release/X.Y`:** sıradaki sürüm; bütün betaları ve finali buradan çıkar. Yalnızca Review'dan
+- **`release/X.Y`:** sıradaki sürüm; bütün betaları ve finali buradan çıkar. Yalnızca In review'dan
   geçen işler girer.
 - **`feature/<ad>`:** geliştirme burada yapılır. Sürüm dalından açılır, PR ile oraya girer, merge
   edilince silinir.
@@ -53,7 +53,7 @@ adımlar yalnızca final içindir.
 
 ### Review ve merge
 
-- Issue'nun `Need UAT?` alanı en geç Review'dan önce `Yes` ya da `No` yapılır; boş alan izin
+- Issue'nun `Need UAT?` alanı en geç In review'dan önce `Yes` ya da `No` yapılır; boş alan izin
   sayılmaz. Ekran, kullanıcı verisi ya da kullanıcının okuduğu bir metin değişiyorsa, iş riskliyse
   ya da emin olunamıyorsa `Yes`.
 - **`No`:** testler temizse ve ajan değişikliğini baştan okuyup sorun bulmadıysa feature dalını
