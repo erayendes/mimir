@@ -54,8 +54,9 @@ adımlar yalnızca final içindir.
 ### Review ve merge
 
 - Issue'nun `Need UAT?` alanı en geç In review'dan önce `Yes` ya da `No` yapılır; boş alan izin
-  sayılmaz. Ekran, kullanıcı verisi ya da kullanıcının okuduğu bir metin değişiyorsa, iş riskliyse
-  ya da emin olunamıyorsa `Yes`.
+  sayılmaz. `Yes` yalnızca giriş/yetki, kullanıcı verisi ve büyük tasarım değişikliği (yeni ekran ya da
+  düzeni baştan değişen ekran) içindir; işin bunlara dokunup dokunmadığı belli değilse de `Yes`.
+  Kalan her iş `No`'dur, küçük ekran ve metin değişiklikleri dahil; ajan ekranı açıp dener.
 - **`No`:** testler temizse ve ajan değişikliğini baştan okuyup sorun bulmadıysa feature dalını
   sormadan sürüm dalına merge eder.
 - **`Yes`:** ajan neyin test edileceğini adım adım yazar, işi `erayendes`'e atar. Eray isteyince
